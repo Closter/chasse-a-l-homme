@@ -490,6 +490,18 @@ export type Database = {
         }
         Returns: undefined
       }
+      visible_positions: {
+        Args: { p_game_id: string }
+        Returns: {
+          accuracy_m: number
+          lat: number
+          lng: number
+          name: string
+          player_id: string
+          recorded_at: string
+          team: Database["public"]["Enums"]["team"]
+        }[]
+      }
     }
     Enums: {
       ability:

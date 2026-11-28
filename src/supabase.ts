@@ -14,6 +14,13 @@ if (!url || !cle) {
 // l'éditeur signale une faute de frappe dans un nom de colonne.
 export const supabase = createClient<Database>(url, cle)
 
+// Ce que renvoient create_game et join_game : la partie où l'on se trouve
+export type Partie = {
+  game_id: string
+  code: string
+  player_id: string
+}
+
 // La connexion en cours, gardée en mémoire : si on appelle connexionAnonyme()
 // deux fois en même temps (React le fait en mode développement), le 2e appel
 // réutilise la même promesse au lieu de créer un 2e utilisateur anonyme.

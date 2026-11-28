@@ -54,6 +54,7 @@
 #root {
   position: fixed;
   inset: 0;
+  overflow-y: auto; /* l'écran d'accueil peut défiler sur petit écran */
 }
 
 body {

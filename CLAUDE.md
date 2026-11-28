@@ -15,6 +15,12 @@
   1. les positions sont **révélées** à l'équipe adverse (instantané) ;
   2. les points gagnés avec les zones pendant le tour sont **crédités**.
 
+### Qui voit qui
+- **Lobby** (avant le départ) : tout le monde voit tout le monde **en direct**, pour vérifier que chaque GPS fonctionne.
+- **En partie** :
+  - ses **coéquipiers** : **en direct** (position envoyée toutes les ~15 s) ;
+  - l'**équipe adverse** : seulement aux **révélations** (fin de tour, révélation générale), après application des capacités.
+
 ### Joueurs et équipes
 - **Sans compte** : pour jouer, on choisit juste un pseudo (connexion anonyme Supabase).
 - **Compte facultatif** : un joueur peut créer un compte pour garder ses **statistiques** d'une partie à l'autre. Supabase sait transformer un joueur anonyme en compte permanent sans changer son identifiant.
@@ -84,7 +90,7 @@
 
 ## Principes de conception
 - **Le serveur est la seule autorité** : le téléphone envoie sa position, mais le serveur décide (captures, zones, points), pour éviter la triche.
-- Les positions sont envoyées souvent (toutes les 10 à 20 s), mais seul un **instantané par tour** (toutes les 1 min 30) est diffusé à l'équipe adverse.
+- Les positions sont envoyées souvent (toutes les 10 à 20 s), mais seul un **instantané par tour** (toutes les 1 min 30) est diffusé à l'équipe adverse. Les coéquipiers, eux, se voient en direct.
 - **Capture d'un survivant** : le GPS est trop imprécis (5 à 20 m en ville), donc la capture se fait par **scan d'un QR code** personnel affiché sur le téléphone du survivant (éventuellement combiné à une distance GPS de moins de 30 m).
 - **Capture de zone** : il faut rester X secondes dans un polygone. La vérification se fait côté serveur avec PostGIS.
 - Prévoir un **mode debug** : un clic sur la carte déplace le joueur.
@@ -109,6 +115,14 @@
 - [x] 10. Feuille de route n° 1 : carte MapLibre plein écran + marqueur de ma position + bouton « Me recentrer » (testé sur le téléphone).
   - Piège résolu : avec Vite, MapLibre v6 ne trouve pas son worker (« Worker failed to load »). Solution dans `App.tsx` : `import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'` puis `maplibregl.setWorkerUrl(urlWorker)`.
 - [x] 11. Feuille de route n° 2 : projet Supabase + tables.
+- [ ] 12. Feuille de route n° 3 : envoi des positions + tours.
+  - [x] App branchée sur Supabase : `src/supabase.ts` (client typé + connexion anonyme), `.env.local` (non versionné), `src/database.types.ts` (types générés, à régénérer après chaque migration)
+  - [x] Écran d'accueil `src/Accueil.tsx` (pseudo, créer, rejoindre) ; `src/Carte.tsx` (code de la partie + joueurs rechargés toutes les 5 s) ; partie mémorisée dans `localStorage`. Testé à deux (PC + téléphone).
+  - [x] Migration 4 (`20261128155743_positions_visibles.sql`) : fonction `visible_positions` (règle « Qui voit qui »), testée (6 cas)
+  - [x] Envoi de la position toutes les 15 s + affichage des autres joueurs (marqueurs bleus, lecture toutes les 5 s) dans `Carte.tsx`. Testé PC + téléphone.
+  - [ ] Lancer la partie (`start_game` : équipes tirées au sort ou choisies, statut `running`)
+  - [ ] Fin de tour (révélations à l'équipe adverse) déclenchée par `pg_cron`, affichage des révélations
+  - Note : sur PC, la position vient du Wi-Fi/IP (précision ~1 500 m) ; c'est normal, le vrai GPS n'existe que sur le téléphone.
   - [x] Projet créé : `chasse-a-l-homme`, réf. `dopfstsbpcfrkjtjigvf`, région `eu-central-1` (Francfort), Postgres 17. URL : `https://dopfstsbpcfrkjtjigvf.supabase.co`
   - [x] Connecteur Supabase (MCP) branché pour l'assistant
   - [x] Migration 1 (`supabase/migrations/20261128150803_tables_initiales.sql`) : PostGIS + 10 tables, RLS activée partout, sans policy (tout est fermé)
