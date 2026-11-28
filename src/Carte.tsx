@@ -3,7 +3,7 @@ import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 // « ?url » : Vite ne charge pas le fichier, il nous donne juste son adresse
 import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
-import { supabase, type Partie } from './supabase'
+import { connexionAnonyme, supabase, type Partie } from './supabase'
 import type { Tables } from './database.types'
 
 // MapLibre calcule les tuiles dans un « worker » (un fil d'exécution séparé).
@@ -28,6 +28,12 @@ type Position = {
 
 // Un joueur tel qu'on l'affiche : 3 colonnes de la table players
 type Joueur = Pick<Tables<'players'>, 'id' | 'name' | 'team'>
+
+// L'état de la partie : quelques colonnes de la table games
+type EtatPartie = Pick<Tables<'games'>, 'status' | 'host_user_id' | 'hunter_count' | 'current_round'>
+
+// Libellés affichés pour chaque équipe
+const NOM_EQUIPE = { hunter: 'chasseur', survivor: 'survivant' } as const
 
 type Props = {
   partie: Partie
@@ -60,6 +66,16 @@ export function Carte({ partie, onQuitter }: Props) {
   const [erreur, setErreur] = useState<string | null>(null)
   const [envoi, setEnvoi] = useState('Position pas encore envoyée')
   const [joueurs, setJoueurs] = useState<Joueur[]>([])
+  const [etat, setEtat] = useState<EtatPartie | null>(null)
+  const [monId, setMonId] = useState<string | null>(null) // mon identifiant Supabase
+  // Joueurs cochés « chasseur » par le créateur (Set = ensemble sans doublon)
+  const [choix, setChoix] = useState<Set<string>>(new Set())
+  const [lancement, setLancement] = useState(false)
+
+  // Mon identifiant, pour savoir si je suis le créateur
+  useEffect(() => {
+    connexionAnonyme().then(setMonId).catch(() => setMonId(null))
+  }, [])
 
   // useRef : une « boîte » qui garde une valeur entre deux affichages,
   // SANS redessiner la page quand elle change (contrairement à useState).
@@ -201,20 +217,30 @@ export function Carte({ partie, onQuitter }: Props) {
   }, [partie.game_id])
 
   // ---------------------------------------------------------------------
-  // Liste des joueurs de la partie (toutes les 5 s)
+  // État de la partie + liste des joueurs (toutes les 5 s)
   // (Plus tard, le temps réel de Supabase remplacera ces rechargements.)
   // ---------------------------------------------------------------------
   useEffect(() => {
     let actif = true
     async function charger() {
-      const { data, error } = await supabase
-        .from('players')
-        .select('id, name, team')
-        .eq('game_id', partie.game_id)
-        .order('joined_at')
+      // Les deux requêtes partent en même temps (Promise.all)
+      const [reponseJoueurs, reponsePartie] = await Promise.all([
+        supabase
+          .from('players')
+          .select('id, name, team')
+          .eq('game_id', partie.game_id)
+          .order('joined_at'),
+        supabase
+          .from('games')
+          .select('status, host_user_id, hunter_count, current_round')
+          .eq('id', partie.game_id)
+          .single(), // une seule ligne attendue
+      ])
       if (!actif) return
-      if (error) setErreur(error.message)
-      else setJoueurs(data)
+      if (reponseJoueurs.error) setErreur(reponseJoueurs.error.message)
+      else setJoueurs(reponseJoueurs.data)
+      if (reponsePartie.error) setErreur(reponsePartie.error.message)
+      else setEtat(reponsePartie.data)
     }
     charger()
     const minuterie = setInterval(charger, LECTURE_JOUEURS_MS)
@@ -230,6 +256,40 @@ export function Carte({ partie, onQuitter }: Props) {
       carteRef.current.flyTo({ center: [position.longitude, position.latitude], zoom: 17 })
     }
   }
+
+  // Case « chasseur » cochée ou décochée par le créateur
+  function basculerChoix(idJoueur: string) {
+    setChoix((avant) => {
+      const apres = new Set(avant) // on crée un NOUVEL ensemble : React ne voit
+      if (apres.has(idJoueur)) apres.delete(idJoueur) // pas les modifications
+      else apres.add(idJoueur) // faites « sur place »
+      return apres
+    })
+  }
+
+  // Bouton « Lancer la partie » (créateur seulement)
+  async function lancer() {
+    setLancement(true)
+    setErreur(null)
+    const { error } = await supabase.rpc('start_game', {
+      p_game_id: partie.game_id,
+      // aucune case cochée : on n'envoie rien, le serveur fait un tirage au sort
+      p_hunter_ids: choix.size > 0 ? [...choix] : undefined,
+    })
+    setLancement(false)
+    if (error) {
+      setErreur(error.message)
+      return
+    }
+    // Recharger tout de suite l'état, sans attendre les 5 s
+    setEtat((avant) => (avant ? { ...avant, status: 'running' } : avant))
+  }
+
+  // Valeurs calculées à chaque affichage
+  const enLobby = etat?.status === 'lobby'
+  const jeSuisCreateur = etat !== null && monId !== null && etat.host_user_id === monId
+  const monEquipe = joueurs.find((j) => j.id === partie.player_id)?.team ?? null
+  const lancementPossible = joueurs.length >= 2 && choix.size < joueurs.length
 
   return (
     <>
@@ -257,15 +317,62 @@ export function Carte({ partie, onQuitter }: Props) {
           Partie <strong style={{ fontSize: 18, letterSpacing: 2 }}>{partie.code}</strong>
         </div>
 
-        {/* Liste des joueurs ; « (toi) » à côté de son propre pseudo */}
+        {/* Mon équipe, en gros, une fois la partie lancée */}
+        {monEquipe && (
+          <div
+            style={{
+              margin: '4px 0',
+              padding: '2px 6px',
+              borderRadius: 4,
+              color: 'white',
+              fontWeight: 'bold',
+              background: monEquipe === 'hunter' ? '#c62828' : '#2e7d32',
+            }}
+          >
+            Tu es {NOM_EQUIPE[monEquipe].toUpperCase()}
+          </div>
+        )}
+
+        {/* Liste des joueurs ; « (toi) » à côté de son propre pseudo.
+            Dans le lobby, le créateur a une case « chasseur » par joueur. */}
         <ul style={{ margin: '4px 0', paddingLeft: 18 }}>
           {joueurs.map((j) => (
             <li key={j.id}>
+              {enLobby && jeSuisCreateur && (
+                <label style={{ marginRight: 4 }}>
+                  <input
+                    type="checkbox"
+                    checked={choix.has(j.id)}
+                    onChange={() => basculerChoix(j.id)}
+                  />
+                  chasseur
+                </label>
+              )}
               {j.name}
               {j.id === partie.player_id && ' (toi)'}
+              {j.team && ` · ${NOM_EQUIPE[j.team]}`}
             </li>
           ))}
         </ul>
+
+        {/* Lancement : bouton pour le créateur, message d'attente pour les autres */}
+        {enLobby && jeSuisCreateur && (
+          <button
+            type="button"
+            onClick={lancer}
+            disabled={!lancementPossible || lancement}
+            style={{ margin: '4px 0', fontWeight: 'bold' }}
+          >
+            Lancer la partie{' '}
+            {choix.size > 0
+              ? `(${choix.size} chasseur${choix.size > 1 ? 's' : ''} choisi${choix.size > 1 ? 's' : ''})`
+              : `(tirage au sort : ${etat?.hunter_count ?? 1} chasseur)`}
+          </button>
+        )}
+        {enLobby && !jeSuisCreateur && (
+          <div style={{ fontStyle: 'italic' }}>En attente du lancement par le créateur…</div>
+        )}
+        {etat?.status === 'running' && <div>Partie lancée · tour {etat.current_round}</div>}
 
         {erreur && <div style={{ color: 'crimson' }}>{erreur}</div>}
         {position ? (

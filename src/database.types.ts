@@ -490,6 +490,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      start_game: {
+        Args: { p_game_id: string; p_hunter_ids?: string[] }
+        Returns: undefined
+      }
       visible_positions: {
         Args: { p_game_id: string }
         Returns: {

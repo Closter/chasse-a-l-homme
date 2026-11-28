@@ -120,7 +120,7 @@
   - [x] Écran d'accueil `src/Accueil.tsx` (pseudo, créer, rejoindre) ; `src/Carte.tsx` (code de la partie + joueurs rechargés toutes les 5 s) ; partie mémorisée dans `localStorage`. Testé à deux (PC + téléphone).
   - [x] Migration 4 (`20261128155743_positions_visibles.sql`) : fonction `visible_positions` (règle « Qui voit qui »), testée (6 cas)
   - [x] Envoi de la position toutes les 15 s + affichage des autres joueurs (marqueurs bleus, lecture toutes les 5 s) dans `Carte.tsx`. Testé PC + téléphone.
-  - [ ] Lancer la partie (`start_game` : équipes tirées au sort ou choisies, statut `running`)
+  - [x] Lancer la partie : migration 5 (`20261128160749_lancer_partie.sql`, `start_game`, testée sur 9 cas) + bouton « Lancer » et cases « chasseur » pour le créateur dans `Carte.tsx`. Testé PC + téléphone.
   - [ ] Fin de tour (révélations à l'équipe adverse) déclenchée par `pg_cron`, affichage des révélations
   - Note : sur PC, la position vient du Wi-Fi/IP (précision ~1 500 m) ; c'est normal, le vrai GPS n'existe que sur le téléphone.
   - [x] Projet créé : `chasse-a-l-homme`, réf. `dopfstsbpcfrkjtjigvf`, région `eu-central-1` (Francfort), Postgres 17. URL : `https://dopfstsbpcfrkjtjigvf.supabase.co`
