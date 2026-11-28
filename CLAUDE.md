@@ -115,13 +115,14 @@
 - [x] 10. Feuille de route n° 1 : carte MapLibre plein écran + marqueur de ma position + bouton « Me recentrer » (testé sur le téléphone).
   - Piège résolu : avec Vite, MapLibre v6 ne trouve pas son worker (« Worker failed to load »). Solution dans `App.tsx` : `import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'` puis `maplibregl.setWorkerUrl(urlWorker)`.
 - [x] 11. Feuille de route n° 2 : projet Supabase + tables.
-- [ ] 12. Feuille de route n° 3 : envoi des positions + tours.
+- [x] 12. Feuille de route n° 3 : envoi des positions + tours.
   - [x] App branchée sur Supabase : `src/supabase.ts` (client typé + connexion anonyme), `.env.local` (non versionné), `src/database.types.ts` (types générés, à régénérer après chaque migration)
   - [x] Écran d'accueil `src/Accueil.tsx` (pseudo, créer, rejoindre) ; `src/Carte.tsx` (code de la partie + joueurs rechargés toutes les 5 s) ; partie mémorisée dans `localStorage`. Testé à deux (PC + téléphone).
   - [x] Migration 4 (`20261128155743_positions_visibles.sql`) : fonction `visible_positions` (règle « Qui voit qui »), testée (6 cas)
   - [x] Envoi de la position toutes les 15 s + affichage des autres joueurs (marqueurs bleus, lecture toutes les 5 s) dans `Carte.tsx`. Testé PC + téléphone.
   - [x] Lancer la partie : migration 5 (`20261128160749_lancer_partie.sql`, `start_game`, testée sur 9 cas) + bouton « Lancer » et cases « chasseur » pour le créateur dans `Carte.tsx`. Testé PC + téléphone.
-  - [ ] Fin de tour (révélations à l'équipe adverse) déclenchée par `pg_cron`, affichage des révélations
+  - [x] Fin de tour : migration 6 (`20261128161848_fin_de_tour.sql`) : `private.end_rounds()` (révélations, +2 pts par chasseur, tour suivant ou fin de partie) appelée par la tâche `pg_cron` « fin-de-tour » toutes les 5 s ; `latest_reveals` (security invoker, la RLS filtre). Testée (10 cas). Affichage : compte à rebours + points orange « Pseudo · T3 » dans `Carte.tsx`. Testé PC + téléphone.
+  - Suivi de la tâche : `select * from cron.job_run_details order by start_time desc limit 5;`
   - Note : sur PC, la position vient du Wi-Fi/IP (précision ~1 500 m) ; c'est normal, le vrai GPS n'existe que sur le téléphone.
   - [x] Projet créé : `chasse-a-l-homme`, réf. `dopfstsbpcfrkjtjigvf`, région `eu-central-1` (Francfort), Postgres 17. URL : `https://dopfstsbpcfrkjtjigvf.supabase.co`
   - [x] Connecteur Supabase (MCP) branché pour l'assistant

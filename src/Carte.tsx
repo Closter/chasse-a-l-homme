@@ -30,7 +30,10 @@ type Position = {
 type Joueur = Pick<Tables<'players'>, 'id' | 'name' | 'team'>
 
 // L'état de la partie : quelques colonnes de la table games
-type EtatPartie = Pick<Tables<'games'>, 'status' | 'host_user_id' | 'hunter_count' | 'current_round'>
+type EtatPartie = Pick<
+  Tables<'games'>,
+  'status' | 'host_user_id' | 'hunter_count' | 'current_round' | 'round_ends_at' | 'ends_at' | 'winner'
+>
 
 // Libellés affichés pour chaque équipe
 const NOM_EQUIPE = { hunter: 'chasseur', survivor: 'survivant' } as const
@@ -40,25 +43,38 @@ type Props = {
   onQuitter: () => void
 }
 
-// Fabrique le marqueur d'un autre joueur : son pseudo au-dessus d'un point bleu.
+const BLEU_COEQUIPIER = '#1e66f5' // position en direct (lobby, coéquipiers)
+const ORANGE_ADVERSAIRE = '#ef6c00' // révélation de l'équipe adverse
+
+// Fabrique le marqueur d'un autre joueur : un texte au-dessus d'un point coloré.
 // textContent (et pas innerHTML) : un pseudo comme « <script> » reste du texte,
 // il ne peut pas injecter de code dans la page.
-function creerEtiquette(pseudo: string): HTMLElement {
+function creerEtiquette(libelle: string, couleur: string): HTMLElement {
   const conteneur = document.createElement('div')
   conteneur.style.cssText =
     'display:flex;flex-direction:column;align-items:center;pointer-events:none'
 
   const texte = document.createElement('div')
-  texte.textContent = pseudo
-  texte.style.cssText =
-    'background:#1e66f5;color:white;font:12px sans-serif;padding:1px 6px;border-radius:4px;margin-bottom:2px;white-space:nowrap'
+  texte.textContent = libelle
+  texte.style.cssText = `background:${couleur};color:white;font:12px sans-serif;padding:1px 6px;border-radius:4px;margin-bottom:2px;white-space:nowrap`
 
   const point = document.createElement('div')
-  point.style.cssText =
-    'width:14px;height:14px;border-radius:50%;background:#1e66f5;border:2px solid white;box-shadow:0 0 3px rgba(0,0,0,.5)'
+  point.style.cssText = `width:14px;height:14px;border-radius:50%;background:${couleur};border:2px solid white;box-shadow:0 0 3px rgba(0,0,0,.5)`
 
   conteneur.append(texte, point)
   return conteneur
+}
+
+// Change le texte d'une étiquette déjà affichée (1er enfant du conteneur)
+function majEtiquette(marqueur: maplibregl.Marker, libelle: string) {
+  const texte = marqueur.getElement().firstElementChild
+  if (texte && texte.textContent !== libelle) texte.textContent = libelle
+}
+
+// Affiche une durée en secondes sous la forme « 1:05 »
+function formatDuree(secondes: number): string {
+  const s = Math.max(0, Math.ceil(secondes))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
 export function Carte({ partie, onQuitter }: Props) {
@@ -71,6 +87,12 @@ export function Carte({ partie, onQuitter }: Props) {
   // Joueurs cochés « chasseur » par le créateur (Set = ensemble sans doublon)
   const [choix, setChoix] = useState<Set<string>>(new Set())
   const [lancement, setLancement] = useState(false)
+  // L'heure actuelle, mise à jour chaque seconde pour le compte à rebours
+  const [maintenant, setMaintenant] = useState(() => Date.now())
+  useEffect(() => {
+    const minuterie = setInterval(() => setMaintenant(Date.now()), 1000)
+    return () => clearInterval(minuterie)
+  }, [])
 
   // Mon identifiant, pour savoir si je suis le créateur
   useEffect(() => {
@@ -84,6 +106,8 @@ export function Carte({ partie, onQuitter }: Props) {
   const marqueurRef = useRef<maplibregl.Marker | null>(null)
   // Marqueurs des autres joueurs, rangés par identifiant de joueur
   const autresRef = useRef(new Map<string, maplibregl.Marker>())
+  // Marqueurs des révélations adverses, rangés par identifiant de joueur
+  const revelationsRef = useRef(new Map<string, maplibregl.Marker>())
 
   // ---------------------------------------------------------------------
   // Carte + GPS + envoi de ma position au serveur
@@ -191,13 +215,70 @@ export function Carte({ partie, onQuitter }: Props) {
         if (existant) {
           existant.setLngLat(lngLat)
         } else {
-          const marqueur = new maplibregl.Marker({ element: creerEtiquette(j.name), anchor: 'bottom' })
+          const marqueur = new maplibregl.Marker({
+            element: creerEtiquette(j.name, BLEU_COEQUIPIER),
+            anchor: 'bottom',
+          })
             .setLngLat(lngLat)
             .addTo(carte)
           marqueurs.set(j.player_id, marqueur)
         }
       }
       // Retirer ceux qui ne sont plus visibles (déconnectés, autre équipe…)
+      for (const [id, marqueur] of marqueurs) {
+        if (!vus.has(id)) {
+          marqueur.remove()
+          marqueurs.delete(id)
+        }
+      }
+    }
+
+    charger()
+    const minuterie = setInterval(charger, LECTURE_AUTRES_MS)
+    return () => {
+      actif = false
+      clearInterval(minuterie)
+      for (const marqueur of marqueurs.values()) marqueur.remove()
+      marqueurs.clear()
+    }
+  }, [partie.game_id])
+
+  // ---------------------------------------------------------------------
+  // Révélations de l'équipe adverse (toutes les 5 s) : points orange
+  // « Pseudo · T3 », qui restent en place jusqu'à la révélation suivante
+  // ---------------------------------------------------------------------
+  useEffect(() => {
+    let actif = true
+    const marqueurs = revelationsRef.current
+
+    async function charger() {
+      const { data, error } = await supabase.rpc('latest_reveals', { p_game_id: partie.game_id })
+      const carte = carteRef.current
+      if (!actif || !carte) return
+      if (error) {
+        setErreur(error.message)
+        return
+      }
+      const vus = new Set<string>()
+      for (const r of data) {
+        vus.add(r.player_id)
+        const lngLat: [number, number] = [r.lng, r.lat]
+        const libelle = `${r.name} · T${r.round_no}`
+        const existant = marqueurs.get(r.player_id)
+        if (existant) {
+          existant.setLngLat(lngLat)
+          majEtiquette(existant, libelle)
+        } else {
+          const marqueur = new maplibregl.Marker({
+            element: creerEtiquette(libelle, ORANGE_ADVERSAIRE),
+            anchor: 'bottom',
+          })
+            .setLngLat(lngLat)
+            .addTo(carte)
+          marqueurs.set(r.player_id, marqueur)
+        }
+      }
+      // Un joueur devenu coéquipier (survivant capturé) n'est plus « adverse »
       for (const [id, marqueur] of marqueurs) {
         if (!vus.has(id)) {
           marqueur.remove()
@@ -232,7 +313,7 @@ export function Carte({ partie, onQuitter }: Props) {
           .order('joined_at'),
         supabase
           .from('games')
-          .select('status, host_user_id, hunter_count, current_round')
+          .select('status, host_user_id, hunter_count, current_round, round_ends_at, ends_at, winner')
           .eq('id', partie.game_id)
           .single(), // une seule ligne attendue
       ])
@@ -290,6 +371,10 @@ export function Carte({ partie, onQuitter }: Props) {
   const jeSuisCreateur = etat !== null && monId !== null && etat.host_user_id === monId
   const monEquipe = joueurs.find((j) => j.id === partie.player_id)?.team ?? null
   const lancementPossible = joueurs.length >= 2 && choix.size < joueurs.length
+  // Secondes restantes avant la fin du tour et de la partie
+  // (Date.parse transforme le texte « 2026-11-28T16:20:24Z » en millisecondes)
+  const resteTour = etat?.round_ends_at ? (Date.parse(etat.round_ends_at) - maintenant) / 1000 : null
+  const restePartie = etat?.ends_at ? (Date.parse(etat.ends_at) - maintenant) / 1000 : null
 
   return (
     <>
@@ -372,7 +457,20 @@ export function Carte({ partie, onQuitter }: Props) {
         {enLobby && !jeSuisCreateur && (
           <div style={{ fontStyle: 'italic' }}>En attente du lancement par le créateur…</div>
         )}
-        {etat?.status === 'running' && <div>Partie lancée · tour {etat.current_round}</div>}
+        {etat?.status === 'running' && (
+          <div>
+            Tour {etat.current_round} · révélation dans{' '}
+            <strong>{resteTour !== null ? formatDuree(resteTour) : '…'}</strong>
+            {restePartie !== null && (
+              <div style={{ fontSize: 12, opacity: 0.7 }}>Fin de partie dans {formatDuree(restePartie)}</div>
+            )}
+          </div>
+        )}
+        {etat?.status === 'finished' && (
+          <div style={{ fontWeight: 'bold' }}>
+            Partie terminée : victoire des {etat.winner === 'hunter' ? 'chasseurs' : 'survivants'}
+          </div>
+        )}
 
         {erreur && <div style={{ color: 'crimson' }}>{erreur}</div>}
         {position ? (

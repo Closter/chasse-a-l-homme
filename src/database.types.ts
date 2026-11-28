@@ -481,6 +481,19 @@ export type Database = {
     Functions: {
       create_game: { Args: { p_name: string }; Returns: Json }
       join_game: { Args: { p_code: string; p_name: string }; Returns: Json }
+      latest_reveals: {
+        Args: { p_game_id: string }
+        Returns: {
+          kind: Database["public"]["Enums"]["reveal_kind"]
+          lat: number
+          lng: number
+          name: string
+          player_id: string
+          revealed_at: string
+          round_no: number
+          team: Database["public"]["Enums"]["team"]
+        }[]
+      }
       send_position: {
         Args: {
           p_accuracy_m?: number
