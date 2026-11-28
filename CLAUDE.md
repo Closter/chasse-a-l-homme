@@ -112,8 +112,13 @@
   - [x] Projet créé : `chasse-a-l-homme`, réf. `dopfstsbpcfrkjtjigvf`, région `eu-central-1` (Francfort), Postgres 17. URL : `https://dopfstsbpcfrkjtjigvf.supabase.co`
   - [x] Connecteur Supabase (MCP) branché pour l'assistant
   - [x] Migration 1 (`supabase/migrations/20261128150803_tables_initiales.sql`) : PostGIS + 10 tables, RLS activée partout, sans policy (tout est fermé)
-  - [ ] Migration 2 : règles d'accès (policies) + fonctions serveur (rejoindre une partie, envoyer sa position)
+  - [x] Migration 2 (`20261128151339_acces_et_fonctions.sql`) : règles de lecture RLS + fonctions `create_game`, `join_game`, `send_position` (schéma `private` pour les fonctions utilitaires des règles)
+  - [x] Migration 3 (`20261128151626_droits_lecture.sql`) : `revoke all` pour `anon`/`authenticated`, puis `grant select` aux joueurs sur les 7 tables lisibles
+  - [x] Test complet (14 vérifications) dans un bloc `do` annulé par une erreur finale : tout passe, base restée vide
+  - [x] Connexion anonyme activée (Authentication > Sign In / Providers). Les anonymes ont le rôle `authenticated` : les règles RLS ne doivent jamais dire « tout utilisateur connecté peut lire », toujours « membre de la partie » ou « sa propre ligne ».
   - Méthode : chaque changement de la base = un fichier dans `supabase/migrations/`, appliqué via le connecteur Supabase. Renommer le fichier avec la version renvoyée par le serveur.
+  - Piège : dans ce projet, `anon` et `authenticated` n'ont **aucun droit par défaut** sur les nouvelles tables. Chaque nouvelle table lisible doit recevoir un `grant select ... to authenticated` explicite, en plus de sa règle RLS.
+  - Alerte « SECURITY DEFINER exécutable par authenticated » sur `create_game`, `join_game`, `send_position` : voulue (c'est l'API du jeu).
 
 ## Feuille de route
 1. Carte MapLibre avec ma position
