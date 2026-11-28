@@ -109,6 +109,21 @@ export function Carte({ partie, onQuitter }: Props) {
   // Marqueurs des révélations adverses, rangés par identifiant de joueur
   const revelationsRef = useRef(new Map<string, maplibregl.Marker>())
 
+  // Mode debug : le GPS est ignoré, un clic sur la carte déplace le joueur.
+  // Deux versions : l'état (pour l'affichage) et une ref (lue par les
+  // fonctions GPS/clic créées une seule fois, qui ne voient pas l'état à jour).
+  const [modeDebug, setModeDebug] = useState(false)
+  const modeDebugRef = useRef(false)
+  function basculerDebug(actif: boolean) {
+    setModeDebug(actif)
+    modeDebugRef.current = actif
+  }
+  // Curseur en croix sur la carte quand le mode debug est actif
+  useEffect(() => {
+    const canvas = carteRef.current?.getCanvas()
+    if (canvas) canvas.style.cursor = modeDebug ? 'crosshair' : ''
+  }, [modeDebug])
+
   // ---------------------------------------------------------------------
   // Carte + GPS + envoi de ma position au serveur
   // ---------------------------------------------------------------------
@@ -127,14 +142,14 @@ export function Carte({ partie, onQuitter }: Props) {
     carteRef.current = carte
 
     // 2. Envoyer la dernière position connue au serveur
-    let derniere: GeolocationPosition | null = null
+    let derniere: Position | null = null
     async function envoyer() {
       if (!derniere) return
       const { error } = await supabase.rpc('send_position', {
         p_game_id: partie.game_id,
-        p_lat: derniere.coords.latitude,
-        p_lng: derniere.coords.longitude,
-        p_accuracy_m: derniere.coords.accuracy,
+        p_lat: derniere.latitude,
+        p_lng: derniere.longitude,
+        p_accuracy_m: derniere.precision,
       })
       if (!actif) return
       setEnvoi(error ? `❌ Envoi : ${error.message}` : `Envoyée à ${new Date().toLocaleTimeString()}`)
@@ -143,41 +158,61 @@ export function Carte({ partie, onQuitter }: Props) {
     // au bout de 5 min pour les autres)
     const minuterieEnvoi = setInterval(envoyer, ENVOI_POSITION_MS)
 
-    // 3. Suivre la position GPS
+    // 3. Placer mon joueur (appelé par le GPS, ou par un clic en mode debug)
     let premiereMesure = true
+    function placer(nouvelle: Position) {
+      derniere = nouvelle
+      const lngLat: [number, number] = [nouvelle.longitude, nouvelle.latitude]
+      setPosition(nouvelle)
+      setErreur(null)
+
+      // Créer le marqueur la 1re fois, puis seulement le déplacer
+      if (!marqueurRef.current) {
+        marqueurRef.current = new maplibregl.Marker({ color: '#d32f2f' })
+          .setLngLat(lngLat)
+          .addTo(carte)
+      } else {
+        marqueurRef.current.setLngLat(lngLat)
+      }
+
+      // À la première mesure : zoomer sur le joueur et envoyer tout de suite
+      if (premiereMesure) {
+        carte.flyTo({ center: lngLat, zoom: 17 })
+        premiereMesure = false
+        envoyer()
+      }
+    }
+
+    // 4. Suivre la position GPS (ignorée en mode debug)
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
-        derniere = pos
-        const lngLat: [number, number] = [pos.coords.longitude, pos.coords.latitude]
-        setPosition({
+        if (modeDebugRef.current) return
+        placer({
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
           precision: pos.coords.accuracy,
           heure: new Date(pos.timestamp).toLocaleTimeString(),
         })
-        setErreur(null)
-
-        // Créer le marqueur la 1re fois, puis seulement le déplacer
-        if (!marqueurRef.current) {
-          marqueurRef.current = new maplibregl.Marker({ color: '#d32f2f' })
-            .setLngLat(lngLat)
-            .addTo(carte)
-        } else {
-          marqueurRef.current.setLngLat(lngLat)
-        }
-
-        // À la première mesure : zoomer sur le joueur et envoyer tout de suite
-        if (premiereMesure) {
-          carte.flyTo({ center: lngLat, zoom: 17 })
-          premiereMesure = false
-          envoyer()
-        }
       },
       (err) => setErreur(`Erreur ${err.code} : ${err.message}`),
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
     )
 
-    // 4. Nettoyage : arrêter le GPS, l'envoi, et détruire la carte
+    // 5. Mode debug : un clic sur la carte déplace le joueur et l'envoie
+    //    aussitôt (le serveur ignore les envois à moins de 3 s d'intervalle ;
+    //    l'envoi des 15 s rattrape alors la dernière position)
+    carte.on('click', (e) => {
+      if (!modeDebugRef.current) return
+      placer({
+        latitude: e.lngLat.lat,
+        longitude: e.lngLat.lng,
+        precision: 5,
+        heure: new Date().toLocaleTimeString(),
+      })
+      envoyer()
+    })
+
+    // 6. Nettoyage : arrêter le GPS, l'envoi, et détruire la carte
     return () => {
       actif = false
       navigator.geolocation.clearWatch(watchId)
@@ -474,11 +509,27 @@ export function Carte({ partie, onQuitter }: Props) {
 
         {erreur && <div style={{ color: 'crimson' }}>{erreur}</div>}
         {position ? (
-          <div>± {Math.round(position.precision)} m · {position.heure}</div>
+          <div>
+            {modeDebug ? '🛠 debug' : `± ${Math.round(position.precision)} m`} · {position.heure}
+          </div>
         ) : (
-          !erreur && <div>En attente du GPS…</div>
+          !erreur && <div>{modeDebug ? 'Clique sur la carte pour te placer' : 'En attente du GPS…'}</div>
         )}
         <div style={{ fontSize: 12, opacity: 0.7 }}>{envoi}</div>
+
+        {/* Interrupteur du mode debug : seulement en développement
+            (import.meta.env.DEV vaut true avec « npm run dev », false dans
+            la version publiée, pour qu'un joueur ne puisse pas tricher) */}
+        {import.meta.env.DEV && (
+          <label style={{ display: 'block', marginTop: 4, fontSize: 12 }}>
+            <input
+              type="checkbox"
+              checked={modeDebug}
+              onChange={(e) => basculerDebug(e.target.checked)}
+            />{' '}
+            Mode debug (clic = déplacement)
+          </label>
+        )}
 
         <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
           <button type="button" onClick={recentrer} disabled={!position}>

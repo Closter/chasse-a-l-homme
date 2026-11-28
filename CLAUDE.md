@@ -123,6 +123,8 @@
   - [x] Lancer la partie : migration 5 (`20261128160749_lancer_partie.sql`, `start_game`, testée sur 9 cas) + bouton « Lancer » et cases « chasseur » pour le créateur dans `Carte.tsx`. Testé PC + téléphone.
   - [x] Fin de tour : migration 6 (`20261128161848_fin_de_tour.sql`) : `private.end_rounds()` (révélations, +2 pts par chasseur, tour suivant ou fin de partie) appelée par la tâche `pg_cron` « fin-de-tour » toutes les 5 s ; `latest_reveals` (security invoker, la RLS filtre). Testée (10 cas). Affichage : compte à rebours + points orange « Pseudo · T3 » dans `Carte.tsx`. Testé PC + téléphone.
   - Suivi de la tâche : `select * from cron.job_run_details order by start_time desc limit 5;`
+- [x] 13. Feuille de route n° 4 : mode debug (case à cocher dans le panneau, visible seulement avec `npm run dev` grâce à `import.meta.env.DEV` ; clic sur la carte = position envoyée). Testé.
+  - À faire plus tard (anti-triche) : le serveur ne peut pas vérifier un GPS ; prévoir un contrôle de vitesse dans `send_position` (refuser un déplacement impossible, ex. > 50 km/h à pied).
   - Note : sur PC, la position vient du Wi-Fi/IP (précision ~1 500 m) ; c'est normal, le vrai GPS n'existe que sur le téléphone.
   - [x] Projet créé : `chasse-a-l-homme`, réf. `dopfstsbpcfrkjtjigvf`, région `eu-central-1` (Francfort), Postgres 17. URL : `https://dopfstsbpcfrkjtjigvf.supabase.co`
   - [x] Connecteur Supabase (MCP) branché pour l'assistant
