@@ -15,9 +15,21 @@
   1. les positions sont **révélées** à l'équipe adverse (instantané) ;
   2. les points gagnés avec les zones pendant le tour sont **crédités**.
 
+### Joueurs et équipes
+- **Sans compte** : pour jouer, on choisit juste un pseudo (connexion anonyme Supabase).
+- **Compte facultatif** : un joueur peut créer un compte pour garder ses **statistiques** d'une partie à l'autre. Supabase sait transformer un joueur anonyme en compte permanent sans changer son identifiant.
+- **Équipes de départ** : une option du lobby, au choix du créateur :
+  - **tirage au sort** (nombre de chasseurs réglable) ;
+  - **choix** par le créateur.
+
+### Fin de partie
+- Les **chasseurs** gagnent s'ils attrapent tous les survivants avant la fin du temps.
+- Sinon, les **survivants encore libres** gagnent, classés par points.
+
 ### Messagerie
-- Chaque équipe a son **chat d'équipe** : seuls ses membres le lisent.
-- Un survivant capturé quitte le chat des survivants et rejoint celui des chasseurs.
+- **Messages privés uniquement** (d'un joueur à un autre), pas de chat de groupe.
+- On ne peut écrire qu'à un joueur de **sa propre équipe**.
+- Un survivant capturé ne voit plus ses conversations avec les survivants : il peut désormais écrire aux chasseurs.
 - Seule exception : les capacités « message infiltré » (voir plus bas).
 
 ### Zones
@@ -37,7 +49,7 @@
 ### Capacités des survivants
 | Capacité | Effet | Coût |
 |---|---|---|
-| Message infiltré | Envoie un message dans le chat des chasseurs, affiché sous le nom d'un chasseur | 10 |
+| Message infiltré | Envoie un message privé à un chasseur, affiché sous le nom d'un autre chasseur | 10 |
 | Position floue | Pendant **3 tours**, la position révélée est un point au hasard dans un cercle de **40 m** autour de la vraie position | 10 |
 | Tour prolongé | Le tour en cours dure **30 s de plus**, pour tout le monde | 15 |
 | Fausse position | Le joueur choisit un point à **175 m maximum** de sa vraie position : c'est ce point qui est révélé au prochain tour | 20 |
@@ -46,7 +58,7 @@
 ### Capacités des chasseurs
 | Capacité | Effet | Coût |
 |---|---|---|
-| Message infiltré | Envoie un message dans le chat des survivants, affiché sous le nom d'un survivant | 10 |
+| Message infiltré | Envoie un message privé à un survivant, affiché sous le nom d'un autre survivant | 10 |
 | Fausse position | Le joueur choisit un point à **175 m maximum** de sa vraie position : c'est ce point qui est révélé au prochain tour | 15 |
 | Invisibilité | La position n'est **pas révélée** au prochain tour | 20 |
 | Révélation générale | **15 s après l'activation**, les positions de tous les survivants sont révélées, en dehors du rythme des tours | 30 |
@@ -97,19 +109,26 @@
 - [x] 10. Feuille de route n° 1 : carte MapLibre plein écran + marqueur de ma position + bouton « Me recentrer » (testé sur le téléphone).
   - Piège résolu : avec Vite, MapLibre v6 ne trouve pas son worker (« Worker failed to load »). Solution dans `App.tsx` : `import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'` puis `maplibregl.setWorkerUrl(urlWorker)`.
 - [ ] 11. Feuille de route n° 2 : projet Supabase + tables.
+  - [x] Projet créé : `chasse-a-l-homme`, réf. `dopfstsbpcfrkjtjigvf`, région `eu-central-1` (Francfort), Postgres 17. URL : `https://dopfstsbpcfrkjtjigvf.supabase.co`
+  - [x] Connecteur Supabase (MCP) branché pour l'assistant
+  - [x] Migration 1 (`supabase/migrations/20261128150803_tables_initiales.sql`) : PostGIS + 10 tables, RLS activée partout, sans policy (tout est fermé)
+  - [ ] Migration 2 : règles d'accès (policies) + fonctions serveur (rejoindre une partie, envoyer sa position)
+  - Méthode : chaque changement de la base = un fichier dans `supabase/migrations/`, appliqué via le connecteur Supabase. Renommer le fichier avec la version renvoyée par le serveur.
 
 ## Feuille de route
 1. Carte MapLibre avec ma position
 2. Projet Supabase + tables : `games`, `players` (équipe, statut), `positions`, `zones` (polygones PostGIS), `captures`
 3. Envoi des positions + tours (révélation à l'équipe adverse à chaque fin de tour)
 4. Mode debug (clic sur la carte = déplacement)
-5. Chat d'équipe
+5. Messages privés entre coéquipiers
 6. Capture de survivant par QR code (le survivant passe chasseur)
 7. Zones aléatoires + capture + points
 8. Capacités (survivants puis chasseurs, voir « Règles du jeu »)
-9. Lobby : création de partie, code pour rejoindre, périmètre dessiné sur la carte, durée, durée du tour, nombre de zones
-10. Déploiement de test (GitHub Pages / Cloudflare Pages)
-11. Passage à Capacitor → APK Android avec localisation en arrière-plan
+9. Lobby : création de partie, code pour rejoindre, périmètre dessiné sur la carte, durée, durée du tour, nombre de zones, attribution des équipes (tirage ou choix)
+10. Fin de partie : vainqueurs, classement, suppression des positions (RGPD)
+11. Comptes facultatifs + statistiques
+12. Déploiement de test (GitHub Pages / Cloudflare Pages)
+13. Passage à Capacitor → APK Android avec localisation en arrière-plan
 
 ## Consignes pour l'assistant
 - Répondre en **français**.
