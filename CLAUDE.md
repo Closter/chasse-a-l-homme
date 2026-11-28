@@ -124,6 +124,7 @@
   - [x] Fin de tour : migration 6 (`20261128161848_fin_de_tour.sql`) : `private.end_rounds()` (révélations, +2 pts par chasseur, tour suivant ou fin de partie) appelée par la tâche `pg_cron` « fin-de-tour » toutes les 5 s ; `latest_reveals` (security invoker, la RLS filtre). Testée (10 cas). Affichage : compte à rebours + points orange « Pseudo · T3 » dans `Carte.tsx`. Testé PC + téléphone.
   - Suivi de la tâche : `select * from cron.job_run_details order by start_time desc limit 5;`
 - [x] 13. Feuille de route n° 4 : mode debug (case à cocher dans le panneau, visible seulement avec `npm run dev` grâce à `import.meta.env.DEV` ; clic sur la carte = position envoyée). Testé.
+- [x] 14. Feuille de route n° 5 : messages privés. Migration 7 (`20261128163505_messages_prives.sql`) : `send_message` (même équipe, 1–500 caractères, 1 message/s) et `my_messages` (ne renvoie jamais le vrai expéditeur ; seulement les correspondants de son équipe actuelle). Testée (12 cas). Écran `src/Messagerie.tsx` (bouton « ✉ Messages » + badge, liste, bulles, lecture toutes les 3 s). Testé à deux.
   - À faire plus tard (anti-triche) : le serveur ne peut pas vérifier un GPS ; prévoir un contrôle de vitesse dans `send_position` (refuser un déplacement impossible, ex. > 50 km/h à pied).
   - Note : sur PC, la position vient du Wi-Fi/IP (précision ~1 500 m) ; c'est normal, le vrai GPS n'existe que sur le téléphone.
   - [x] Projet créé : `chasse-a-l-homme`, réf. `dopfstsbpcfrkjtjigvf`, région `eu-central-1` (Francfort), Postgres 17. URL : `https://dopfstsbpcfrkjtjigvf.supabase.co`

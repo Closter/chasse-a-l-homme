@@ -4,6 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 // « ?url » : Vite ne charge pas le fichier, il nous donne juste son adresse
 import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { connexionAnonyme, supabase, type Partie } from './supabase'
+import { Messagerie } from './Messagerie'
 import type { Tables } from './database.types'
 
 // MapLibre calcule les tuiles dans un « worker » (un fil d'exécution séparé).
@@ -535,6 +536,7 @@ export function Carte({ partie, onQuitter }: Props) {
           <button type="button" onClick={recentrer} disabled={!position}>
             Me recentrer
           </button>
+          <Messagerie partie={partie} joueurs={joueurs} monEquipe={monEquipe} statut={etat?.status} />
           <button type="button" onClick={onQuitter}>
             Quitter
           </button>

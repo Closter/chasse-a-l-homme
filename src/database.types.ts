@@ -494,6 +494,21 @@ export type Database = {
           team: Database["public"]["Enums"]["team"]
         }[]
       }
+      my_messages: {
+        Args: { p_game_id: string }
+        Returns: {
+          content: string
+          created_at: string
+          id: number
+          partner_id: string
+          partner_name: string
+          sent: boolean
+        }[]
+      }
+      send_message: {
+        Args: { p_content: string; p_game_id: string; p_recipient_id: string }
+        Returns: undefined
+      }
       send_position: {
         Args: {
           p_accuracy_m?: number
