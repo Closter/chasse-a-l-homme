@@ -3,6 +3,7 @@ import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 // « ?url » : Vite ne charge pas le fichier, il nous donne juste son adresse
 import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import { connexionAnonyme } from './supabase'
 
 // MapLibre calcule les tuiles dans un « worker » (un fil d'exécution séparé).
 // Vite déplace la bibliothèque dans son cache, donc MapLibre ne retrouve plus
@@ -23,6 +24,15 @@ type Position = {
 function App() {
   const [position, setPosition] = useState<Position | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
+  // État de la connexion à Supabase : 'en cours', l'identifiant, ou un message d'erreur
+  const [connexion, setConnexion] = useState<string>('Connexion à Supabase…')
+
+  // Connexion anonyme au démarrage (une seule fois)
+  useEffect(() => {
+    connexionAnonyme()
+      .then((id) => setConnexion(`Connecté (anonyme) : ${id.slice(0, 8)}…`))
+      .catch((e: Error) => setConnexion(`❌ ${e.message}`))
+  }, [])
 
   // useRef : une « boîte » qui garde une valeur entre deux affichages,
   // SANS redessiner la page quand elle change (contrairement à useState).
@@ -111,6 +121,7 @@ function App() {
           boxShadow: '0 2px 6px rgba(0, 0, 0, 0.3)',
         }}
       >
+        <div style={{ fontSize: 12, opacity: 0.7 }}>{connexion}</div>
         {erreur && <div style={{ color: 'crimson' }}>{erreur}</div>}
         {position ? (
           <>

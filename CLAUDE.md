@@ -108,7 +108,7 @@
 - [x] 9. Test GPS : `App.tsx` minimal avec `watchPosition` (latitude, longitude, précision).
 - [x] 10. Feuille de route n° 1 : carte MapLibre plein écran + marqueur de ma position + bouton « Me recentrer » (testé sur le téléphone).
   - Piège résolu : avec Vite, MapLibre v6 ne trouve pas son worker (« Worker failed to load »). Solution dans `App.tsx` : `import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'` puis `maplibregl.setWorkerUrl(urlWorker)`.
-- [ ] 11. Feuille de route n° 2 : projet Supabase + tables.
+- [x] 11. Feuille de route n° 2 : projet Supabase + tables.
   - [x] Projet créé : `chasse-a-l-homme`, réf. `dopfstsbpcfrkjtjigvf`, région `eu-central-1` (Francfort), Postgres 17. URL : `https://dopfstsbpcfrkjtjigvf.supabase.co`
   - [x] Connecteur Supabase (MCP) branché pour l'assistant
   - [x] Migration 1 (`supabase/migrations/20261128150803_tables_initiales.sql`) : PostGIS + 10 tables, RLS activée partout, sans policy (tout est fermé)

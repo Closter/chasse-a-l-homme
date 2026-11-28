@@ -1,0 +1,562 @@
+// FICHIER GÉNÉRÉ AUTOMATIQUEMENT depuis la base Supabase : ne pas modifier à la main.
+// À régénérer après chaque migration (l'assistant le fait via le connecteur Supabase).
+
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
+  public: {
+    Tables: {
+      ability_uses: {
+        Row: {
+          ability: Database["public"]["Enums"]["ability"]
+          active_until_round: number | null
+          cost: number
+          created_at: string
+          game_id: string
+          id: number
+          params: Json
+          player_id: string
+          round_no: number
+        }
+        Insert: {
+          ability: Database["public"]["Enums"]["ability"]
+          active_until_round?: number | null
+          cost: number
+          created_at?: string
+          game_id: string
+          id?: never
+          params?: Json
+          player_id: string
+          round_no: number
+        }
+        Update: {
+          ability?: Database["public"]["Enums"]["ability"]
+          active_until_round?: number | null
+          cost?: number
+          created_at?: string
+          game_id?: string
+          id?: never
+          params?: Json
+          player_id?: string
+          round_no?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ability_uses_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ability_uses_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      captures: {
+        Row: {
+          created_at: string
+          distance_m: number | null
+          game_id: string
+          hunter_id: string
+          id: number
+          survivor_id: string
+        }
+        Insert: {
+          created_at?: string
+          distance_m?: number | null
+          game_id: string
+          hunter_id: string
+          id?: never
+          survivor_id: string
+        }
+        Update: {
+          created_at?: string
+          distance_m?: number | null
+          game_id?: string
+          hunter_id?: string
+          id?: never
+          survivor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "captures_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "captures_hunter_id_fkey"
+            columns: ["hunter_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "captures_survivor_id_fkey"
+            columns: ["survivor_id"]
+            isOneToOne: true
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      games: {
+        Row: {
+          code: string
+          created_at: string
+          current_round: number
+          duration_min: number
+          ends_at: string | null
+          host_user_id: string
+          hunter_count: number
+          id: string
+          perimeter: unknown
+          round_duration_s: number
+          round_ends_at: string | null
+          started_at: string | null
+          status: Database["public"]["Enums"]["game_status"]
+          team_assignment: Database["public"]["Enums"]["team_assignment"]
+          winner: Database["public"]["Enums"]["team"] | null
+          zone_capture_s: number
+          zone_count: number
+          zone_radius_m: number
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          current_round?: number
+          duration_min?: number
+          ends_at?: string | null
+          host_user_id: string
+          hunter_count?: number
+          id?: string
+          perimeter?: unknown
+          round_duration_s?: number
+          round_ends_at?: string | null
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["game_status"]
+          team_assignment?: Database["public"]["Enums"]["team_assignment"]
+          winner?: Database["public"]["Enums"]["team"] | null
+          zone_capture_s?: number
+          zone_count?: number
+          zone_radius_m?: number
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          current_round?: number
+          duration_min?: number
+          ends_at?: string | null
+          host_user_id?: string
+          hunter_count?: number
+          id?: string
+          perimeter?: unknown
+          round_duration_s?: number
+          round_ends_at?: string | null
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["game_status"]
+          team_assignment?: Database["public"]["Enums"]["team_assignment"]
+          winner?: Database["public"]["Enums"]["team"] | null
+          zone_capture_s?: number
+          zone_count?: number
+          zone_radius_m?: number
+        }
+        Relationships: []
+      }
+      messages: {
+        Row: {
+          content: string
+          created_at: string
+          display_player_id: string
+          game_id: string
+          id: number
+          recipient_id: string
+          sender_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          display_player_id: string
+          game_id: string
+          id?: never
+          recipient_id: string
+          sender_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          display_player_id?: string
+          game_id?: string
+          id?: never
+          recipient_id?: string
+          sender_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_display_player_id_fkey"
+            columns: ["display_player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "messages_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "messages_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "messages_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_secrets: {
+        Row: {
+          player_id: string
+          qr_secret: string
+        }
+        Insert: {
+          player_id: string
+          qr_secret?: string
+        }
+        Update: {
+          player_id?: string
+          qr_secret?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_secrets_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: true
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      players: {
+        Row: {
+          captured_at: string | null
+          game_id: string
+          id: string
+          joined_at: string
+          name: string
+          points: number
+          team: Database["public"]["Enums"]["team"] | null
+          user_id: string
+        }
+        Insert: {
+          captured_at?: string | null
+          game_id: string
+          id?: string
+          joined_at?: string
+          name: string
+          points?: number
+          team?: Database["public"]["Enums"]["team"] | null
+          user_id: string
+        }
+        Update: {
+          captured_at?: string | null
+          game_id?: string
+          id?: string
+          joined_at?: string
+          name?: string
+          points?: number
+          team?: Database["public"]["Enums"]["team"] | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "players_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      positions: {
+        Row: {
+          accuracy_m: number | null
+          game_id: string
+          id: number
+          location: unknown
+          player_id: string
+          recorded_at: string
+        }
+        Insert: {
+          accuracy_m?: number | null
+          game_id: string
+          id?: never
+          location: unknown
+          player_id: string
+          recorded_at?: string
+        }
+        Update: {
+          accuracy_m?: number | null
+          game_id?: string
+          id?: never
+          location?: unknown
+          player_id?: string
+          recorded_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "positions_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "positions_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reveals: {
+        Row: {
+          created_at: string
+          game_id: string
+          id: number
+          kind: Database["public"]["Enums"]["reveal_kind"]
+          location: unknown
+          player_id: string
+          round_no: number
+          team: Database["public"]["Enums"]["team"]
+        }
+        Insert: {
+          created_at?: string
+          game_id: string
+          id?: never
+          kind?: Database["public"]["Enums"]["reveal_kind"]
+          location: unknown
+          player_id: string
+          round_no: number
+          team: Database["public"]["Enums"]["team"]
+        }
+        Update: {
+          created_at?: string
+          game_id?: string
+          id?: never
+          kind?: Database["public"]["Enums"]["reveal_kind"]
+          location?: unknown
+          player_id?: string
+          round_no?: number
+          team?: Database["public"]["Enums"]["team"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reveals_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reveals_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      zone_presence: {
+        Row: {
+          entered_at: string
+          player_id: string
+          zone_id: string
+        }
+        Insert: {
+          entered_at?: string
+          player_id: string
+          zone_id: string
+        }
+        Update: {
+          entered_at?: string
+          player_id?: string
+          zone_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "zone_presence_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "zone_presence_zone_id_fkey"
+            columns: ["zone_id"]
+            isOneToOne: false
+            referencedRelation: "zones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      zones: {
+        Row: {
+          captured_at: string | null
+          captured_by: string | null
+          center: unknown
+          created_at: string
+          game_id: string
+          id: string
+          radius_m: number
+          status: Database["public"]["Enums"]["zone_status"]
+        }
+        Insert: {
+          captured_at?: string | null
+          captured_by?: string | null
+          center: unknown
+          created_at?: string
+          game_id: string
+          id?: string
+          radius_m: number
+          status?: Database["public"]["Enums"]["zone_status"]
+        }
+        Update: {
+          captured_at?: string | null
+          captured_by?: string | null
+          center?: unknown
+          created_at?: string
+          game_id?: string
+          id?: string
+          radius_m?: number
+          status?: Database["public"]["Enums"]["zone_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "zones_captured_by_fkey"
+            columns: ["captured_by"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "zones_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      create_game: { Args: { p_name: string }; Returns: Json }
+      join_game: { Args: { p_code: string; p_name: string }; Returns: Json }
+      send_position: {
+        Args: {
+          p_accuracy_m?: number
+          p_game_id: string
+          p_lat: number
+          p_lng: number
+        }
+        Returns: undefined
+      }
+    }
+    Enums: {
+      ability:
+        | "infiltrated_message"
+        | "blur"
+        | "extend_round"
+        | "fake_position"
+        | "invisibility"
+        | "general_reveal"
+      game_status: "lobby" | "running" | "finished"
+      reveal_kind: "round" | "general"
+      team: "survivor" | "hunter"
+      team_assignment: "random" | "host"
+      zone_status: "active" | "captured"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
