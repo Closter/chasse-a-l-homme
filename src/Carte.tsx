@@ -9,6 +9,7 @@ import { Capture } from './Capture'
 import { Reglages } from './Reglages'
 import { Perimetre } from './Perimetre'
 import type { Tables } from './database.types'
+import { usePageVisible } from './visibilite'
 
 // MapLibre calcule les tuiles dans un « worker » (un fil d'exécution séparé).
 // Vite déplace la bibliothèque dans son cache, donc MapLibre ne retrouve plus
@@ -19,8 +20,12 @@ maplibregl.setWorkerUrl(urlWorker)
 const STYLE_CARTE = 'https://tiles.openfreemap.org/styles/liberty'
 
 const ENVOI_POSITION_MS = 15_000 // envoi de ma position au serveur
-const LECTURE_AUTRES_MS = 5_000 // lecture des positions des autres joueurs
-const LECTURE_JOUEURS_MS = 5_000 // lecture de la liste des joueurs
+// Lectures du serveur : espacées pour économiser la batterie et la 4G
+// (chaque requête réveille l'antenne pendant plusieurs secondes)
+const LECTURE_AUTRES_MS = 10_000 // positions en direct (elles changent toutes les 15 s)
+const LECTURE_REVELATIONS_MS = 30_000 // sécurité : relues surtout à chaque nouveau tour
+const LECTURE_JOUEURS_MS = 10_000 // liste des joueurs + état de la partie
+const MARGE_FIN_TOUR_MS = 3_000 // le serveur passe au tour suivant dans les 5 s
 
 // Ce qu'on garde de chaque mesure GPS
 type Position = {
@@ -104,6 +109,8 @@ export function Carte({ partie, onQuitter }: Props) {
   const [rechargementEtat, setRechargementEtat] = useState(0)
   // L'heure actuelle, mise à jour chaque seconde pour le compte à rebours
   const [maintenant, setMaintenant] = useState(() => Date.now())
+  // Page affichée ? (false écran éteint ou appli en arrière-plan : lectures en pause)
+  const visible = usePageVisible()
   useEffect(() => {
     const minuterie = setInterval(() => setMaintenant(Date.now()), 1000)
     return () => clearInterval(minuterie)
@@ -252,6 +259,7 @@ export function Carte({ partie, onQuitter }: Props) {
   // Positions des autres joueurs que j'ai le droit de voir (toutes les 5 s)
   // ---------------------------------------------------------------------
   useEffect(() => {
+    if (!visible) return // écran éteint : on ne lit rien (les marqueurs restent)
     let actif = true
     const marqueurs = autresRef.current
 
@@ -298,16 +306,18 @@ export function Carte({ partie, onQuitter }: Props) {
     return () => {
       actif = false
       clearInterval(minuterie)
-      for (const marqueur of marqueurs.values()) marqueur.remove()
-      marqueurs.clear()
     }
-  }, [partie.game_id])
+  }, [partie.game_id, visible])
 
   // ---------------------------------------------------------------------
-  // Révélations de l'équipe adverse (toutes les 5 s) : points orange
-  // « Pseudo · T3 », qui restent en place jusqu'à la révélation suivante
+  // Révélations de l'équipe adverse : points orange « Pseudo · T3 », qui
+  // restent en place jusqu'à la révélation suivante. Elles n'arrivent qu'en
+  // fin de tour : on les relit à chaque nouveau tour (current_round change),
+  // plus toutes les 30 s par sécurité.
   // ---------------------------------------------------------------------
+  const tourActuel = etat?.current_round
   useEffect(() => {
+    if (!visible) return
     let actif = true
     const marqueurs = revelationsRef.current
 
@@ -348,20 +358,31 @@ export function Carte({ partie, onQuitter }: Props) {
     }
 
     charger()
-    const minuterie = setInterval(charger, LECTURE_AUTRES_MS)
+    const minuterie = setInterval(charger, LECTURE_REVELATIONS_MS)
     return () => {
       actif = false
       clearInterval(minuterie)
-      for (const marqueur of marqueurs.values()) marqueur.remove()
-      marqueurs.clear()
+    }
+  }, [partie.game_id, visible, tourActuel])
+
+  // Retirer tous les marqueurs des autres joueurs en quittant l'écran
+  // (pas à chaque pause : ils restent affichés quand l'écran se rallume)
+  useEffect(() => {
+    const autres = autresRef.current
+    const revelations = revelationsRef.current
+    return () => {
+      for (const marqueur of [...autres.values(), ...revelations.values()]) marqueur.remove()
+      autres.clear()
+      revelations.clear()
     }
   }, [partie.game_id])
 
   // ---------------------------------------------------------------------
-  // État de la partie + liste des joueurs (toutes les 5 s)
+  // État de la partie + liste des joueurs (toutes les 10 s, en pause écran éteint)
   // (Plus tard, le temps réel de Supabase remplacera ces rechargements.)
   // ---------------------------------------------------------------------
   useEffect(() => {
+    if (!visible) return
     let actif = true
     async function charger() {
       // Les deux requêtes partent en même temps (Promise.all)
@@ -391,7 +412,19 @@ export function Carte({ partie, onQuitter }: Props) {
       actif = false
       clearInterval(minuterie)
     }
-  }, [partie.game_id, rechargementEtat])
+  }, [partie.game_id, rechargementEtat, visible])
+
+  // Relire l'état juste après la fin du tour (3 s de marge pour le serveur),
+  // pour voir le nouveau tour sans attendre les 10 s. Le nouveau numéro de
+  // tour déclenche à son tour la lecture des révélations (voir plus haut).
+  const finTour = etat?.round_ends_at
+  useEffect(() => {
+    if (!finTour) return
+    const delai = Date.parse(finTour) - Date.now() + MARGE_FIN_TOUR_MS
+    if (delai < 0) return // déjà passé : la lecture des 10 s s'en chargera
+    const minuterie = setTimeout(() => setRechargementEtat((n) => n + 1), delai)
+    return () => clearTimeout(minuterie)
+  }, [finTour])
 
   // Bouton « Me recentrer »
   function recentrer() {

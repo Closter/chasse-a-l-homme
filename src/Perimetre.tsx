@@ -3,6 +3,7 @@ import type * as maplibregl from 'maplibre-gl'
 import type { Feature, FeatureCollection, Polygon } from 'geojson'
 import { supabase, type Partie } from './supabase'
 import type { Json } from './database.types'
+import { usePageVisible } from './visibilite'
 
 const LECTURE_PERIMETRE_MS = 5_000
 const ROUGE_PERIMETRE = '#d32f2f'
@@ -50,6 +51,7 @@ export function Perimetre({ partie, carte, enLobby, estCreateur, onDessin }: Pro
   const [erreur, setErreur] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
   const [rechargement, setRechargement] = useState(0)
+  const visible = usePageVisible()
 
   // 1. Créer une fois les « sources » (les données) et les « couches »
   //    (leur apparence) sur la carte. Elles restent vides au départ.
@@ -112,8 +114,12 @@ export function Perimetre({ partie, carte, enLobby, estCreateur, onDessin }: Pro
     }
   }, [carte])
 
-  // 2. Lire le périmètre enregistré (toutes les 5 s, pour tous les joueurs)
+  // 2. Lire le périmètre enregistré, pour tous les joueurs :
+  //    - dans le lobby, toutes les 5 s (le créateur peut encore le changer) ;
+  //    - en partie, une seule fois (il ne peut plus changer).
+  //    En pause quand l'écran est éteint.
   useEffect(() => {
+    if (!visible) return
     let actif = true
     async function charger() {
       const { data, error } = await supabase.rpc('get_perimeter', { p_game_id: partie.game_id })
@@ -123,12 +129,12 @@ export function Perimetre({ partie, carte, enLobby, estCreateur, onDessin }: Pro
       else setPerimetre(data as unknown as Polygon | null)
     }
     charger()
-    const minuterie = setInterval(charger, LECTURE_PERIMETRE_MS)
+    const minuterie = enLobby ? setInterval(charger, LECTURE_PERIMETRE_MS) : undefined
     return () => {
       actif = false
       clearInterval(minuterie)
     }
-  }, [partie.game_id, rechargement])
+  }, [partie.game_id, rechargement, visible, enLobby])
 
   // 3. Afficher le périmètre et le brouillon dès qu'ils changent
   useEffect(() => {

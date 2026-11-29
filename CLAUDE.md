@@ -151,10 +151,12 @@
   - Méthode : chaque changement de la base = un fichier dans `supabase/migrations/`, appliqué via le connecteur Supabase. Renommer le fichier avec la version renvoyée par le serveur.
   - Piège : dans ce projet, `anon` et `authenticated` n'ont **aucun droit par défaut** sur les nouvelles tables. Chaque nouvelle table lisible doit recevoir un `grant select ... to authenticated` explicite, en plus de sa règle RLS.
   - Alerte « SECURITY DEFINER exécutable par authenticated » sur `create_game`, `join_game`, `send_position` : voulue (c'est l'API du jeu).
-- [ ] 17. Feuille de route n° 12 (avancée pour jouer en 4G) : GitHub Pages.
+- [x] 17. Feuille de route n° 12 (avancée pour jouer en 4G) : GitHub Pages.
   - [x] `vite.config.ts` : `base: '/chasse-a-l-homme/'` pour le build seulement ; `.github/workflows/deploy.yml` (build + publication à chaque push sur main)
-  - [ ] Dépôt rendu public, Pages activé (Source : GitHub Actions), variables `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` dans Settings > Secrets and variables > Actions > Variables
-  - [ ] Test en 4G : `https://closter.github.io/chasse-a-l-homme/`
+  - [x] Dépôt rendu public, Pages activé (Source : GitHub Actions), variables `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` dans Settings > Secrets and variables > Actions > Variables
+  - [x] Test en 4G : `https://closter.github.io/chasse-a-l-homme/` (2 parties OK). Problème relevé : batterie, plus de 1 % par minute sur le téléphone du créateur.
+  - [ ] Économie de batterie, étape 1 : lectures espacées (positions 10 s, état 10 s + relecture en fin de tour, révélations à chaque nouveau tour + 30 s, messages et captures 5 s, périmètre lu une fois en partie) et mises en pause quand l'écran est éteint (`src/visibilite.ts`). Environ 50 requêtes par minute au lieu de 100. À tester en 4G.
+  - Étape 2, plus tard : temps réel Supabase à la place des lectures répétées.
 
 ## Feuille de route
 1. Carte MapLibre avec ma position

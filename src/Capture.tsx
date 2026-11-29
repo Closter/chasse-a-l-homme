@@ -1,13 +1,14 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { supabase, type Partie } from './supabase'
 import type { Database, Tables } from './database.types'
+import { usePageVisible } from './visibilite'
 
 type Joueur = Pick<Tables<'players'>, 'id' | 'name' | 'team'>
 type Demande = Tables<'capture_claims'>
 type Equipe = Database['public']['Enums']['team']
 type Statut = Database['public']['Enums']['game_status']
 
-const LECTURE_DEMANDES_MS = 3_000
+const LECTURE_DEMANDES_MS = 5_000
 const DUREE_DEMANDE_S = 60 // une demande expire au bout de 60 s (comme le serveur)
 const AFFICHAGE_RESULTAT_S = 20 // durée d'affichage du résultat pour le chasseur
 
@@ -25,6 +26,7 @@ export function Capture({ partie, joueurs, monEquipe, statut }: Props) {
   const [enCours, setEnCours] = useState(false)
   const [rechargement, setRechargement] = useState(0)
   const [maintenant, setMaintenant] = useState(() => Date.now())
+  const visible = usePageVisible()
 
   // Horloge pour les comptes à rebours (60 s)
   useEffect(() => {
@@ -32,8 +34,10 @@ export function Capture({ partie, joueurs, monEquipe, statut }: Props) {
     return () => clearInterval(minuterie)
   }, [])
 
-  // Lecture des demandes qui me concernent (la règle RLS filtre côté serveur)
+  // Lecture des demandes qui me concernent (la règle RLS filtre côté serveur),
+  // en pause quand l'écran est éteint
   useEffect(() => {
+    if (!visible) return
     let actif = true
     async function charger() {
       const { data, error } = await supabase
@@ -52,7 +56,7 @@ export function Capture({ partie, joueurs, monEquipe, statut }: Props) {
       actif = false
       clearInterval(minuterie)
     }
-  }, [partie.game_id, rechargement])
+  }, [partie.game_id, rechargement, visible])
 
   const nom = (idJoueur: string) => joueurs.find((j) => j.id === idJoueur)?.name ?? '?'
   const ageS = (d: Demande) => (maintenant - Date.parse(d.created_at)) / 1000

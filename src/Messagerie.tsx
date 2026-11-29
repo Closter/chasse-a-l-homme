@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { supabase, type Partie } from './supabase'
 import type { Database, Tables } from './database.types'
+import { usePageVisible } from './visibilite'
 
 type Joueur = Pick<Tables<'players'>, 'id' | 'name' | 'team'>
 type Message = Database['public']['Functions']['my_messages']['Returns'][number]
 type Equipe = Database['public']['Enums']['team']
 type Statut = Database['public']['Enums']['game_status']
 
-const LECTURE_MESSAGES_MS = 3_000
+const LECTURE_MESSAGES_MS = 5_000
 
 type Props = {
   partie: Partie
@@ -39,9 +40,12 @@ export function Messagerie({ partie, joueurs, monEquipe, statut }: Props) {
   // Augmenter ce compteur relance la lecture tout de suite (après un envoi)
   const [rechargement, setRechargement] = useState(0)
   const filRef = useRef<HTMLDivElement>(null) // la zone des bulles (pour défiler en bas)
+  const visible = usePageVisible()
 
-  // Lecture de mes messages toutes les 3 s (même fenêtre fermée, pour le badge)
+  // Lecture de mes messages toutes les 5 s (même fenêtre fermée, pour le badge),
+  // en pause quand l'écran est éteint ; relue dès qu'il se rallume
   useEffect(() => {
+    if (!visible) return
     let actif = true
     async function charger() {
       const { data, error } = await supabase.rpc('my_messages', { p_game_id: partie.game_id })
@@ -55,7 +59,7 @@ export function Messagerie({ partie, joueurs, monEquipe, statut }: Props) {
       actif = false
       clearInterval(minuterie)
     }
-  }, [partie.game_id, rechargement])
+  }, [partie.game_id, rechargement, visible])
 
   // Marque la conversation avec ce correspondant comme « vue ».
   // Appelé quand on ouvre ou quitte une conversation. On prend la plus
