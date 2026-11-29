@@ -8,6 +8,7 @@ import { Messagerie } from './Messagerie'
 import { Capture } from './Capture'
 import { Reglages } from './Reglages'
 import { Perimetre } from './Perimetre'
+import { Zones } from './Zones'
 import type { Tables } from './database.types'
 import { usePageVisible } from './visibilite'
 
@@ -598,6 +599,9 @@ export function Carte({ partie, onQuitter }: Props) {
           !erreur && <div>{modeDebug ? 'Clique sur la carte pour te placer' : 'En attente du GPS…'}</div>
         )}
         <div style={{ fontSize: 12, opacity: 0.7 }}>{envoi}</div>
+
+        {/* Zones : disques jaunes sur la carte, chrono de capture du survivant */}
+        <Zones partie={partie} carte={carteChargee} statut={etat?.status} monEquipe={monEquipe} />
 
         {/* Capture : bouton du chasseur, alerte du survivant */}
         <Capture partie={partie} joueurs={joueurs} monEquipe={monEquipe} statut={etat?.status} />

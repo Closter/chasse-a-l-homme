@@ -448,16 +448,19 @@ export type Database = {
       zone_presence: {
         Row: {
           entered_at: string
+          last_seen_at: string
           player_id: string
           zone_id: string
         }
         Insert: {
           entered_at?: string
+          last_seen_at?: string
           player_id: string
           zone_id: string
         }
         Update: {
           entered_at?: string
+          last_seen_at?: string
           player_id?: string
           zone_id?: string
         }
@@ -482,6 +485,7 @@ export type Database = {
         Row: {
           captured_at: string | null
           captured_by: string | null
+          credited: boolean
           center: unknown
           created_at: string
           game_id: string
@@ -492,6 +496,7 @@ export type Database = {
         Insert: {
           captured_at?: string | null
           captured_by?: string | null
+          credited?: boolean
           center: unknown
           created_at?: string
           game_id: string
@@ -502,6 +507,7 @@ export type Database = {
         Update: {
           captured_at?: string | null
           captured_by?: string | null
+          credited?: boolean
           center?: unknown
           created_at?: string
           game_id?: string
@@ -531,6 +537,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      active_zones: {
+        Args: { p_game_id: string }
+        Returns: {
+          capture_s: number
+          id: string
+          lat: number
+          lng: number
+          my_entered_at: string | null
+          radius_m: number
+          status: Database["public"]["Enums"]["zone_status"]
+        }[]
+      }
       answer_capture: {
         Args: { p_accept: boolean; p_claim_id: number }
         Returns: undefined
