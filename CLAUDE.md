@@ -28,6 +28,15 @@
   - **tirage au sort** (nombre de chasseurs réglable) ;
   - **choix** par le créateur.
 
+### Capture d'un survivant (système de confiance)
+- Le chasseur touche **« J'ai attrapé… »** et choisit le survivant.
+- Le survivant reçoit **« X dit t'avoir attrapé »** avec deux boutons : **Confirmer** / **Contester**.
+- **Confirmer** : la capture est validée par le serveur (le survivant passe chasseur, +20 points au chasseur, fin de partie si c'était le dernier survivant).
+- **Contester** : rien ne se passe (le chasseur est prévenu).
+- Sans réponse au bout de **60 s**, la demande **expire**.
+- Une seule demande en attente par survivant ; un chasseur ne peut pas envoyer plus d'une demande toutes les **10 s**.
+- La distance GPS entre les deux est enregistrée à titre indicatif, mais n'est pas vérifiée.
+
 ### Fin de partie
 - Les **chasseurs** gagnent s'ils attrapent tous les survivants avant la fin du temps.
 - Sinon, les **survivants encore libres** gagnent, classés par points.
@@ -91,7 +100,7 @@
 ## Principes de conception
 - **Le serveur est la seule autorité** : le téléphone envoie sa position, mais le serveur décide (captures, zones, points), pour éviter la triche.
 - Les positions sont envoyées souvent (toutes les 10 à 20 s), mais seul un **instantané par tour** (toutes les 1 min 30) est diffusé à l'équipe adverse. Les coéquipiers, eux, se voient en direct.
-- **Capture d'un survivant** : le GPS est trop imprécis (5 à 20 m en ville), donc la capture se fait par **scan d'un QR code** personnel affiché sur le téléphone du survivant (éventuellement combiné à une distance GPS de moins de 30 m).
+- **Capture d'un survivant** : le GPS est trop imprécis (5 à 20 m en ville) pour décider seul. Choix retenu : un **système de confiance** (le chasseur déclare, le survivant confirme), voir « Capture d'un survivant ». L'idée du QR code est abandonnée (la table `player_secrets` n'est plus utilisée).
 - **Capture de zone** : il faut rester X secondes dans un polygone. La vérification se fait côté serveur avec PostGIS.
 - Prévoir un **mode debug** : un clic sur la carte déplace le joueur.
 - Tests multi-joueurs sur PC : plusieurs onglets Chrome, chacun avec une position simulée (F12 > ⋮ > More tools > Sensors).
@@ -125,6 +134,7 @@
   - Suivi de la tâche : `select * from cron.job_run_details order by start_time desc limit 5;`
 - [x] 13. Feuille de route n° 4 : mode debug (case à cocher dans le panneau, visible seulement avec `npm run dev` grâce à `import.meta.env.DEV` ; clic sur la carte = position envoyée). Testé.
 - [x] 14. Feuille de route n° 5 : messages privés. Migration 7 (`20261128163505_messages_prives.sql`) : `send_message` (même équipe, 1–500 caractères, 1 message/s) et `my_messages` (ne renvoie jamais le vrai expéditeur ; seulement les correspondants de son équipe actuelle). Testée (12 cas). Écran `src/Messagerie.tsx` (bouton « ✉ Messages » + badge, liste, bulles, lecture toutes les 3 s). Testé à deux.
+- [x] 15. Feuille de route n° 6 : capture par confirmation. Migration 8 (`20261129100536_capture_confirmee.sql`) : table `capture_claims` + `claim_capture` / `answer_capture` (testée, 14 cas). Écran `src/Capture.tsx` (bouton « 🎯 J'ai attrapé… » du chasseur, alerte Confirmer/Contester du survivant, lecture toutes les 3 s) ; points affichés dans le bandeau d'équipe. Testé à deux.
   - À faire plus tard (anti-triche) : le serveur ne peut pas vérifier un GPS ; prévoir un contrôle de vitesse dans `send_position` (refuser un déplacement impossible, ex. > 50 km/h à pied).
   - Note : sur PC, la position vient du Wi-Fi/IP (précision ~1 500 m) ; c'est normal, le vrai GPS n'existe que sur le téléphone.
   - [x] Projet créé : `chasse-a-l-homme`, réf. `dopfstsbpcfrkjtjigvf`, région `eu-central-1` (Francfort), Postgres 17. URL : `https://dopfstsbpcfrkjtjigvf.supabase.co`
@@ -144,7 +154,7 @@
 3. Envoi des positions + tours (révélation à l'équipe adverse à chaque fin de tour)
 4. Mode debug (clic sur la carte = déplacement)
 5. Messages privés entre coéquipiers
-6. Capture de survivant par QR code (le survivant passe chasseur)
+6. Capture de survivant par confirmation (le chasseur déclare, le survivant confirme, puis passe chasseur)
 7. Zones aléatoires + capture + points
 8. Capacités (survivants puis chasseurs, voir « Règles du jeu »)
 9. Lobby : création de partie, code pour rejoindre, périmètre dessiné sur la carte, durée, durée du tour, nombre de zones, attribution des équipes (tirage ou choix)

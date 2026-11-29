@@ -5,6 +5,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { connexionAnonyme, supabase, type Partie } from './supabase'
 import { Messagerie } from './Messagerie'
+import { Capture } from './Capture'
 import type { Tables } from './database.types'
 
 // MapLibre calcule les tuiles dans un « worker » (un fil d'exécution séparé).
@@ -27,8 +28,8 @@ type Position = {
   heure: string
 }
 
-// Un joueur tel qu'on l'affiche : 3 colonnes de la table players
-type Joueur = Pick<Tables<'players'>, 'id' | 'name' | 'team'>
+// Un joueur tel qu'on l'affiche : 4 colonnes de la table players
+type Joueur = Pick<Tables<'players'>, 'id' | 'name' | 'team' | 'points'>
 
 // L'état de la partie : quelques colonnes de la table games
 type EtatPartie = Pick<
@@ -344,7 +345,7 @@ export function Carte({ partie, onQuitter }: Props) {
       const [reponseJoueurs, reponsePartie] = await Promise.all([
         supabase
           .from('players')
-          .select('id, name, team')
+          .select('id, name, team, points')
           .eq('game_id', partie.game_id)
           .order('joined_at'),
         supabase
@@ -450,7 +451,8 @@ export function Carte({ partie, onQuitter }: Props) {
               background: monEquipe === 'hunter' ? '#c62828' : '#2e7d32',
             }}
           >
-            Tu es {NOM_EQUIPE[monEquipe].toUpperCase()}
+            Tu es {NOM_EQUIPE[monEquipe].toUpperCase()} ·{' '}
+            {joueurs.find((j) => j.id === partie.player_id)?.points ?? 0} pts
           </div>
         )}
 
@@ -517,6 +519,9 @@ export function Carte({ partie, onQuitter }: Props) {
           !erreur && <div>{modeDebug ? 'Clique sur la carte pour te placer' : 'En attente du GPS…'}</div>
         )}
         <div style={{ fontSize: 12, opacity: 0.7 }}>{envoi}</div>
+
+        {/* Capture : bouton du chasseur, alerte du survivant */}
+        <Capture partie={partie} joueurs={joueurs} monEquipe={monEquipe} statut={etat?.status} />
 
         {/* Interrupteur du mode debug : seulement en développement
             (import.meta.env.DEV vaut true avec « npm run dev », false dans

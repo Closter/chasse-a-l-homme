@@ -68,6 +68,58 @@ export type Database = {
           },
         ]
       }
+      capture_claims: {
+        Row: {
+          answered_at: string | null
+          created_at: string
+          game_id: string
+          hunter_id: string
+          id: number
+          status: Database["public"]["Enums"]["claim_status"]
+          survivor_id: string
+        }
+        Insert: {
+          answered_at?: string | null
+          created_at?: string
+          game_id: string
+          hunter_id: string
+          id?: never
+          status?: Database["public"]["Enums"]["claim_status"]
+          survivor_id: string
+        }
+        Update: {
+          answered_at?: string | null
+          created_at?: string
+          game_id?: string
+          hunter_id?: string
+          id?: never
+          status?: Database["public"]["Enums"]["claim_status"]
+          survivor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "capture_claims_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "capture_claims_hunter_id_fkey"
+            columns: ["hunter_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "capture_claims_survivor_id_fkey"
+            columns: ["survivor_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       captures: {
         Row: {
           created_at: string
@@ -479,6 +531,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      answer_capture: {
+        Args: { p_accept: boolean; p_claim_id: number }
+        Returns: undefined
+      }
+      claim_capture: {
+        Args: { p_game_id: string; p_survivor_id: string }
+        Returns: undefined
+      }
       create_game: { Args: { p_name: string }; Returns: Json }
       join_game: { Args: { p_code: string; p_name: string }; Returns: Json }
       latest_reveals: {
@@ -543,6 +603,7 @@ export type Database = {
         | "fake_position"
         | "invisibility"
         | "general_reveal"
+      claim_status: "pending" | "confirmed" | "refused" | "expired"
       game_status: "lobby" | "running" | "finished"
       reveal_kind: "round" | "general"
       team: "survivor" | "hunter"
