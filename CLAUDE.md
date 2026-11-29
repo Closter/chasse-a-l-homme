@@ -135,6 +135,10 @@
 - [x] 13. Feuille de route n° 4 : mode debug (case à cocher dans le panneau, visible seulement avec `npm run dev` grâce à `import.meta.env.DEV` ; clic sur la carte = position envoyée). Testé.
 - [x] 14. Feuille de route n° 5 : messages privés. Migration 7 (`20261128163505_messages_prives.sql`) : `send_message` (même équipe, 1–500 caractères, 1 message/s) et `my_messages` (ne renvoie jamais le vrai expéditeur ; seulement les correspondants de son équipe actuelle). Testée (12 cas). Écran `src/Messagerie.tsx` (bouton « ✉ Messages » + badge, liste, bulles, lecture toutes les 3 s). Testé à deux.
 - [x] 15. Feuille de route n° 6 : capture par confirmation. Migration 8 (`20261129100536_capture_confirmee.sql`) : table `capture_claims` + `claim_capture` / `answer_capture` (testée, 14 cas). Écran `src/Capture.tsx` (bouton « 🎯 J'ai attrapé… » du chasseur, alerte Confirmer/Contester du survivant, lecture toutes les 3 s) ; points affichés dans le bandeau d'équipe. Testé à deux.
+- [x] 16. Feuille de route n° 9 : lobby (fait avant les zones, car elles ont besoin du périmètre).
+  - [x] Migration 9 (`20261129101658_lobby_reglages.sql`) : `update_game_settings`, `set_perimeter` (GeoJSON, polygone valide, 1 ha à 25 km²), `get_perimeter`, `start_game` exige un périmètre. Testée (15 cas).
+  - [x] Écran `src/Reglages.tsx` (résumé pour tous, formulaire ⚙ pour le créateur). Testé.
+  - [x] Dessin du périmètre : `src/Perimetre.tsx` (le créateur touche la carte pour placer les coins, puis « ✓ Valider » → `set_perimeter` ; contour rouge visible par tous via `get_perimeter`, lu toutes les 5 s). Sans périmètre, le serveur bloque le lancement. Testé.
   - À faire plus tard (anti-triche) : le serveur ne peut pas vérifier un GPS ; prévoir un contrôle de vitesse dans `send_position` (refuser un déplacement impossible, ex. > 50 km/h à pied).
   - Note : sur PC, la position vient du Wi-Fi/IP (précision ~1 500 m) ; c'est normal, le vrai GPS n'existe que sur le téléphone.
   - [x] Projet créé : `chasse-a-l-homme`, réf. `dopfstsbpcfrkjtjigvf`, région `eu-central-1` (Francfort), Postgres 17. URL : `https://dopfstsbpcfrkjtjigvf.supabase.co`

@@ -6,6 +6,8 @@ import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { connexionAnonyme, supabase, type Partie } from './supabase'
 import { Messagerie } from './Messagerie'
 import { Capture } from './Capture'
+import { Reglages } from './Reglages'
+import { Perimetre } from './Perimetre'
 import type { Tables } from './database.types'
 
 // MapLibre calcule les tuiles dans un « worker » (un fil d'exécution séparé).
@@ -34,7 +36,16 @@ type Joueur = Pick<Tables<'players'>, 'id' | 'name' | 'team' | 'points'>
 // L'état de la partie : quelques colonnes de la table games
 type EtatPartie = Pick<
   Tables<'games'>,
-  'status' | 'host_user_id' | 'hunter_count' | 'current_round' | 'round_ends_at' | 'ends_at' | 'winner'
+  | 'status'
+  | 'host_user_id'
+  | 'hunter_count'
+  | 'current_round'
+  | 'round_ends_at'
+  | 'ends_at'
+  | 'winner'
+  | 'duration_min'
+  | 'round_duration_s'
+  | 'zone_count'
 >
 
 // Libellés affichés pour chaque équipe
@@ -89,6 +100,8 @@ export function Carte({ partie, onQuitter }: Props) {
   // Joueurs cochés « chasseur » par le créateur (Set = ensemble sans doublon)
   const [choix, setChoix] = useState<Set<string>>(new Set())
   const [lancement, setLancement] = useState(false)
+  // Augmenter ce compteur relit tout de suite l'état de la partie (après un réglage)
+  const [rechargementEtat, setRechargementEtat] = useState(0)
   // L'heure actuelle, mise à jour chaque seconde pour le compte à rebours
   const [maintenant, setMaintenant] = useState(() => Date.now())
   useEffect(() => {
@@ -105,6 +118,11 @@ export function Carte({ partie, onQuitter }: Props) {
   // SANS redessiner la page quand elle change (contrairement à useState).
   const conteneurRef = useRef<HTMLDivElement>(null) // le <div> où dessiner la carte
   const carteRef = useRef<maplibregl.Map | null>(null)
+  // La même carte, mais en état : le composant Perimetre en a besoin, et
+  // doit être redessiné quand elle est prête (une ref ne le préviendrait pas)
+  const [carteChargee, setCarteChargee] = useState<maplibregl.Map | null>(null)
+  // Vrai pendant le dessin du périmètre : le mode debug ignore alors les clics
+  const dessinRef = useRef(false)
   const marqueurRef = useRef<maplibregl.Marker | null>(null)
   // Marqueurs des autres joueurs, rangés par identifiant de joueur
   const autresRef = useRef(new Map<string, maplibregl.Marker>())
@@ -142,6 +160,10 @@ export function Carte({ partie, onQuitter }: Props) {
     })
     carte.addControl(new maplibregl.NavigationControl(), 'top-right') // boutons + / − / boussole
     carteRef.current = carte
+    // « load » : le style est chargé, on peut ajouter nos propres couches
+    carte.on('load', () => {
+      if (actif) setCarteChargee(carte)
+    })
 
     // 2. Envoyer la dernière position connue au serveur
     let derniere: Position | null = null
@@ -204,7 +226,7 @@ export function Carte({ partie, onQuitter }: Props) {
     //    aussitôt (le serveur ignore les envois à moins de 3 s d'intervalle ;
     //    l'envoi des 15 s rattrape alors la dernière position)
     carte.on('click', (e) => {
-      if (!modeDebugRef.current) return
+      if (!modeDebugRef.current || dessinRef.current) return
       placer({
         latitude: e.lngLat.lat,
         longitude: e.lngLat.lng,
@@ -221,6 +243,7 @@ export function Carte({ partie, onQuitter }: Props) {
       clearInterval(minuterieEnvoi)
       marqueurRef.current = null
       carteRef.current = null
+      setCarteChargee(null)
       carte.remove()
     }
   }, [partie.game_id])
@@ -350,7 +373,9 @@ export function Carte({ partie, onQuitter }: Props) {
           .order('joined_at'),
         supabase
           .from('games')
-          .select('status, host_user_id, hunter_count, current_round, round_ends_at, ends_at, winner')
+          .select(
+            'status, host_user_id, hunter_count, current_round, round_ends_at, ends_at, winner, duration_min, round_duration_s, zone_count',
+          )
           .eq('id', partie.game_id)
           .single(), // une seule ligne attendue
       ])
@@ -366,7 +391,7 @@ export function Carte({ partie, onQuitter }: Props) {
       actif = false
       clearInterval(minuterie)
     }
-  }, [partie.game_id])
+  }, [partie.game_id, rechargementEtat])
 
   // Bouton « Me recentrer »
   function recentrer() {
@@ -477,6 +502,27 @@ export function Carte({ partie, onQuitter }: Props) {
             </li>
           ))}
         </ul>
+
+        {/* Réglages du lobby : résumé pour tous, bouton ⚙ pour le créateur */}
+        {enLobby && etat && (
+          <Reglages
+            partie={partie}
+            valeurs={etat}
+            estCreateur={jeSuisCreateur}
+            onEnregistre={() => setRechargementEtat((n) => n + 1)}
+          />
+        )}
+
+        {/* Périmètre : dessiné par le créateur dans le lobby, visible par tous */}
+        <Perimetre
+          partie={partie}
+          carte={carteChargee}
+          enLobby={enLobby}
+          estCreateur={jeSuisCreateur}
+          onDessin={(actif) => {
+            dessinRef.current = actif
+          }}
+        />
 
         {/* Lancement : bouton pour le créateur, message d'attente pour les autres */}
         {enLobby && jeSuisCreateur && (

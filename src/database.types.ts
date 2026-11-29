@@ -540,6 +540,7 @@ export type Database = {
         Returns: undefined
       }
       create_game: { Args: { p_name: string }; Returns: Json }
+      get_perimeter: { Args: { p_game_id: string }; Returns: Json }
       join_game: { Args: { p_code: string; p_name: string }; Returns: Json }
       latest_reveals: {
         Args: { p_game_id: string }
@@ -565,6 +566,10 @@ export type Database = {
           sent: boolean
         }[]
       }
+      set_perimeter: {
+        Args: { p_game_id: string; p_geojson: Json }
+        Returns: undefined
+      }
       send_message: {
         Args: { p_content: string; p_game_id: string; p_recipient_id: string }
         Returns: undefined
@@ -580,6 +585,16 @@ export type Database = {
       }
       start_game: {
         Args: { p_game_id: string; p_hunter_ids?: string[] }
+        Returns: undefined
+      }
+      update_game_settings: {
+        Args: {
+          p_duration_min: number
+          p_game_id: string
+          p_hunter_count: number
+          p_round_duration_s: number
+          p_zone_count: number
+        }
         Returns: undefined
       }
       visible_positions: {
