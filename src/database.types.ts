@@ -28,6 +28,7 @@ export type Database = {
           params: Json
           player_id: string
           round_no: number
+          team: Database["public"]["Enums"]["team"]
         }
         Insert: {
           ability: Database["public"]["Enums"]["ability"]
@@ -39,6 +40,7 @@ export type Database = {
           params?: Json
           player_id: string
           round_no: number
+          team: Database["public"]["Enums"]["team"]
         }
         Update: {
           ability?: Database["public"]["Enums"]["ability"]
@@ -50,6 +52,7 @@ export type Database = {
           params?: Json
           player_id?: string
           round_no?: number
+          team?: Database["public"]["Enums"]["team"]
         }
         Relationships: [
           {
@@ -573,6 +576,15 @@ export type Database = {
           team: Database["public"]["Enums"]["team"]
         }[]
       }
+      my_abilities: {
+        Args: { p_game_id: string }
+        Returns: {
+          ability: Database["public"]["Enums"]["ability"]
+          active_rounds: number
+          cost: number
+          recharge_rounds: number
+        }[]
+      }
       my_messages: {
         Args: { p_game_id: string }
         Returns: {
@@ -616,6 +628,13 @@ export type Database = {
           p_hunter_count: number
           p_round_duration_s: number
           p_zone_count: number
+        }
+        Returns: undefined
+      }
+      use_ability: {
+        Args: {
+          p_ability: Database["public"]["Enums"]["ability"]
+          p_game_id: string
         }
         Returns: undefined
       }

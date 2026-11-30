@@ -9,6 +9,7 @@ import { Capture } from './Capture'
 import { Reglages } from './Reglages'
 import { Perimetre } from './Perimetre'
 import { Zones } from './Zones'
+import { Capacites } from './Capacites'
 import type { Tables } from './database.types'
 import { usePageVisible } from './visibilite'
 
@@ -465,7 +466,9 @@ export function Carte({ partie, onQuitter }: Props) {
   // Valeurs calculées à chaque affichage
   const enLobby = etat?.status === 'lobby'
   const jeSuisCreateur = etat !== null && monId !== null && etat.host_user_id === monId
-  const monEquipe = joueurs.find((j) => j.id === partie.player_id)?.team ?? null
+  const moi = joueurs.find((j) => j.id === partie.player_id)
+  const monEquipe = moi?.team ?? null
+  const mesPoints = moi?.points ?? 0
   const lancementPossible = joueurs.length >= 2 && choix.size < joueurs.length
   // Secondes restantes avant la fin du tour et de la partie
   // (Date.parse transforme le texte « 2026-11-28T16:20:24Z » en millisecondes)
@@ -511,7 +514,7 @@ export function Carte({ partie, onQuitter }: Props) {
             }}
           >
             Tu es {NOM_EQUIPE[monEquipe].toUpperCase()} ·{' '}
-            {joueurs.find((j) => j.id === partie.player_id)?.points ?? 0} pts
+            {mesPoints} pts
           </div>
         )}
 
@@ -602,6 +605,16 @@ export function Carte({ partie, onQuitter }: Props) {
 
         {/* Zones : disques jaunes sur la carte, chrono de capture du survivant */}
         <Zones partie={partie} carte={carteChargee} statut={etat?.status} monEquipe={monEquipe} />
+
+        {/* Capacités : bouton ⚡, fenêtre d'activation, rappel des effets actifs */}
+        <Capacites
+          partie={partie}
+          statut={etat?.status}
+          monEquipe={monEquipe}
+          mesPoints={mesPoints}
+          tour={etat?.current_round}
+          onUtilisee={() => setRechargementEtat((n) => n + 1)}
+        />
 
         {/* Capture : bouton du chasseur, alerte du survivant */}
         <Capture partie={partie} joueurs={joueurs} monEquipe={monEquipe} statut={etat?.status} />
