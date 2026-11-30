@@ -588,6 +588,10 @@ export type Database = {
         Args: { p_game_id: string; p_geojson: Json }
         Returns: undefined
       }
+      set_zone_candidates: {
+        Args: { p_game_id: string; p_points: Json }
+        Returns: number
+      }
       send_message: {
         Args: { p_content: string; p_game_id: string; p_recipient_id: string }
         Returns: undefined

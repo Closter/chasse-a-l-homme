@@ -157,9 +157,11 @@
   - [x] Test en 4G : `https://closter.github.io/chasse-a-l-homme/` (2 parties OK). Problème relevé : batterie, plus de 1 % par minute sur le téléphone du créateur.
   - [ ] Économie de batterie, étape 1 : lectures espacées (positions 10 s, état 10 s + relecture en fin de tour, révélations à chaque nouveau tour + 30 s, messages et captures 5 s, périmètre lu une fois en partie) et mises en pause quand l'écran est éteint (`src/visibilite.ts`). Environ 50 requêtes par minute au lieu de 100. À tester en 4G.
   - Étape 2, plus tard : temps réel Supabase à la place des lectures répétées.
-- [ ] 18. Feuille de route n° 7 : zones aléatoires + capture + points.
+- [x] 18. Feuille de route n° 7 : zones aléatoires + capture + points.
   - [x] Migration 10 (`20261129183347_zones.sql`) : déclencheur `zones_au_lancement` (zones créées au passage lobby → running), `private.spawn_zone` (point au hasard dans le périmètre rétréci du rayon, à 100 m des autres zones si possible), `private.check_zones` appelée par `send_position` (chrono dans `zone_presence`, remis à zéro après 40 s de silence, capture après `zone_capture_s`, nouvelle zone), `end_rounds` verse +10 pts par zone aux joueurs encore survivants (`zones.credited`), `active_zones` (zones actives + mes zones non versées + mon chrono). Testée (21 cas).
   - [x] Écran `src/Zones.tsx` : disques jaunes (vert quand j'y suis), chrono « Capture de zone : 15 / 30 s », « +10 pts à la fin du tour ». Testé (capture + points en fin de tour).
+  - [x] Migration 11 (`20261129184458_zones_sur_chemins.sql`) : table interne `zone_candidates`, `set_zone_candidates` (créateur, lobby, 3 000 points max, hors périmètre ignorés), `spawn_zone` tire d'abord parmi ces points, sinon au hasard. Testée (11 cas).
+  - [x] `src/chemins.ts` : à la validation du périmètre, requête Overpass (OpenStreetMap) des trottoirs, chemins, rues calmes, places et parcs (sans grands axes, voies ferrées, passages piétons, ni lieux privés), découpés en points tous les 20 m et envoyés au serveur. Message au créateur dans `Perimetre.tsx`. Testé.
 
 ## Feuille de route
 1. Carte MapLibre avec ma position

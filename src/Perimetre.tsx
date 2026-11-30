@@ -4,6 +4,7 @@ import type { Feature, FeatureCollection, Polygon } from 'geojson'
 import { supabase, type Partie } from './supabase'
 import type { Json } from './database.types'
 import { usePageVisible } from './visibilite'
+import { chercherChemins } from './chemins'
 
 const LECTURE_PERIMETRE_MS = 5_000
 const ROUGE_PERIMETRE = '#d32f2f'
@@ -50,6 +51,8 @@ export function Perimetre({ partie, carte, enLobby, estCreateur, onDessin }: Pro
   const [points, setPoints] = useState<Point[]>([])
   const [erreur, setErreur] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
+  // Résultat de la recherche des chemins (affiché au créateur)
+  const [infoChemins, setInfoChemins] = useState<string | null>(null)
   const [rechargement, setRechargement] = useState(0)
   const visible = usePageVisible()
 
@@ -190,6 +193,32 @@ export function Perimetre({ partie, carte, enLobby, estCreateur, onDessin }: Pro
     setPerimetre(polygone) // affichage immédiat, sans attendre la lecture suivante
     setRechargement((n) => n + 1)
     arreter()
+    preparerChemins(polygone)
+  }
+
+  // Cherche les chemins praticables dans OpenStreetMap et les envoie au
+  // serveur, qui y placera les zones. En cas d'échec, on envoie une liste
+  // vide : le serveur placera alors les zones au hasard dans le périmètre.
+  async function preparerChemins(polygone: Polygon) {
+    setInfoChemins('🔎 Recherche des chemins praticables…')
+    let liste: [number, number][] = []
+    let echec = false
+    try {
+      liste = await chercherChemins(polygone)
+    } catch {
+      echec = true
+    }
+    const { data, error } = await supabase.rpc('set_zone_candidates', {
+      p_game_id: partie.game_id,
+      p_points: liste as unknown as Json,
+    })
+    if (error) {
+      setInfoChemins(`⚠ ${error.message} : zones placées au hasard`)
+    } else if (echec || !data) {
+      setInfoChemins('⚠ Chemins introuvables : zones placées au hasard dans le périmètre')
+    } else {
+      setInfoChemins(`✅ ${data} points de passage : les zones seront placées sur les chemins`)
+    }
   }
 
   // Pendant la partie : rien à afficher dans le panneau (le contour reste sur la carte)
@@ -200,6 +229,7 @@ export function Perimetre({ partie, carte, enLobby, estCreateur, onDessin }: Pro
       <div style={{ fontSize: 12 }}>
         Périmètre : {perimetre ? '✅ défini' : '❌ pas encore dessiné'}
       </div>
+      {estCreateur && infoChemins && <div style={{ fontSize: 12 }}>{infoChemins}</div>}
 
       {estCreateur && !dessin && (
         <button type="button" onClick={commencer} style={{ marginTop: 2 }}>
