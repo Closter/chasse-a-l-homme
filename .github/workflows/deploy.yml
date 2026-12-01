@@ -19,12 +19,14 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+# Deux tâches séparées, chacune sur sa propre machine. Dans une seule tâche,
+# la publication démarrait aussitôt après l'envoi du site compilé
+# (l'« artifact »), et GitHub répondait parfois qu'il ne le trouvait pas.
+# Démarrer une 2e machine laisse quelques secondes. Si la publication échoue
+# quand même, « Re-run failed jobs » la relance sans tout recompiler.
 jobs:
-  publication:
+  compilation:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploiement.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,5 +43,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
+  publication:
+    needs: compilation # attend que la compilation ait réussi
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
       - id: deploiement
         uses: actions/deploy-pages@v4
