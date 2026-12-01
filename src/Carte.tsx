@@ -10,6 +10,7 @@ import { Reglages } from './Reglages'
 import { Perimetre } from './Perimetre'
 import { Zones } from './Zones'
 import { Capacites } from './Capacites'
+import { AlerteRevelation } from './AlerteRevelation'
 import type { Tables } from './database.types'
 import { usePageVisible } from './visibilite'
 
@@ -28,6 +29,7 @@ const LECTURE_AUTRES_MS = 10_000 // positions en direct (elles changent toutes l
 const LECTURE_REVELATIONS_MS = 30_000 // sécurité : relues surtout à chaque nouveau tour
 const LECTURE_JOUEURS_MS = 10_000 // liste des joueurs + état de la partie
 const MARGE_FIN_TOUR_MS = 3_000 // le serveur passe au tour suivant dans les 5 s
+const MARGE_REVELATION_MS = 6_000 // la révélation générale a lieu dans les 5 s
 
 // Ce qu'on garde de chaque mesure GPS
 type Position = {
@@ -53,6 +55,7 @@ type EtatPartie = Pick<
   | 'duration_min'
   | 'round_duration_s'
   | 'zone_count'
+  | 'general_reveal_at'
 >
 
 // Libellés affichés pour chaque équipe
@@ -319,11 +322,13 @@ export function Carte({ partie, onQuitter }: Props) {
 
   // ---------------------------------------------------------------------
   // Révélations de l'équipe adverse : points orange « Pseudo · T3 », qui
-  // restent en place jusqu'à la révélation suivante. Elles n'arrivent qu'en
-  // fin de tour : on les relit à chaque nouveau tour (current_round change),
-  // plus toutes les 30 s par sécurité.
+  // restent en place jusqu'à la révélation suivante (📡 = révélation
+  // générale). On les relit à chaque nouveau tour (current_round change),
+  // quand une révélation générale vient d'être faite (general_reveal_at
+  // redevient vide), plus toutes les 30 s par sécurité.
   // ---------------------------------------------------------------------
   const tourActuel = etat?.current_round
+  const heureGenerale = etat?.general_reveal_at ?? null
   useEffect(() => {
     if (!visible) return
     let actif = true
@@ -341,7 +346,7 @@ export function Carte({ partie, onQuitter }: Props) {
       for (const r of data) {
         vus.add(r.player_id)
         const lngLat: [number, number] = [r.lng, r.lat]
-        const libelle = `${r.name} · T${r.round_no}`
+        const libelle = `${r.name} · T${r.round_no}${r.kind === 'general' ? ' 📡' : ''}`
         const existant = marqueurs.get(r.player_id)
         if (existant) {
           existant.setLngLat(lngLat)
@@ -371,7 +376,7 @@ export function Carte({ partie, onQuitter }: Props) {
       actif = false
       clearInterval(minuterie)
     }
-  }, [partie.game_id, visible, tourActuel])
+  }, [partie.game_id, visible, tourActuel, heureGenerale])
 
   // Retirer tous les marqueurs des autres joueurs en quittant l'écran
   // (pas à chaque pause : ils restent affichés quand l'écran se rallume)
@@ -403,7 +408,7 @@ export function Carte({ partie, onQuitter }: Props) {
         supabase
           .from('games')
           .select(
-            'status, host_user_id, hunter_count, current_round, round_ends_at, ends_at, winner, duration_min, round_duration_s, zone_count',
+            'status, host_user_id, hunter_count, current_round, round_ends_at, ends_at, winner, duration_min, round_duration_s, zone_count, general_reveal_at',
           )
           .eq('id', partie.game_id)
           .single(), // une seule ligne attendue
@@ -433,6 +438,17 @@ export function Carte({ partie, onQuitter }: Props) {
     const minuterie = setTimeout(() => setRechargementEtat((n) => n + 1), delai)
     return () => clearTimeout(minuterie)
   }, [finTour])
+
+  // Même principe pour la révélation générale : relire l'état 6 s après
+  // l'heure prévue. Le serveur l'a alors faite et a vidé l'heure, ce qui
+  // relance la lecture des révélations.
+  useEffect(() => {
+    if (!heureGenerale) return
+    const delai = Date.parse(heureGenerale) - Date.now() + MARGE_REVELATION_MS
+    if (delai < 0) return // déjà passé : la lecture des 10 s s'en chargera
+    const minuterie = setTimeout(() => setRechargementEtat((n) => n + 1), delai)
+    return () => clearTimeout(minuterie)
+  }, [heureGenerale])
 
   // Bouton « Me recentrer »
   function recentrer() {
@@ -591,6 +607,14 @@ export function Carte({ partie, onQuitter }: Props) {
             )}
           </div>
         )}
+        {/* Alerte et compte à rebours de la révélation générale */}
+        <AlerteRevelation
+          partie={partie}
+          statut={etat?.status}
+          monEquipe={monEquipe}
+          heureConnue={heureGenerale}
+          maintenant={maintenant}
+        />
         {etat?.status === 'finished' && (
           <div style={{ fontWeight: 'bold' }}>
             Partie terminée : victoire des {etat.winner === 'hunter' ? 'chasseurs' : 'survivants'}

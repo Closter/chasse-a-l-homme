@@ -76,7 +76,7 @@
 | Message infiltré | Envoie un message privé à un survivant, affiché sous le nom d'un autre survivant | 10 |
 | Fausse position | Le joueur choisit un point à **175 m maximum** de sa vraie position : c'est ce point qui est révélé au prochain tour | 15 |
 | Invisibilité | La position n'est **pas révélée** au prochain tour | 20 |
-| Révélation générale | **15 s après l'activation**, les positions de tous les survivants sont révélées, en dehors du rythme des tours | 30 |
+| Révélation générale | **15 s après l'activation**, les positions de tous les survivants sont révélées, en dehors du rythme des tours (**une seule fois par tour** pour toute l'équipe) | 30 |
 
 ### Règles d'interaction (proposées, à valider)
 - Le serveur vérifie toutes les capacités : solde de points suffisant, recharge terminée, distance ≤ 175 m pour la fausse position.
@@ -172,7 +172,8 @@
   - [x] Choix du point : `src/ChoixPoint.tsx` (cercle violet de 175 m, point à toucher, Valider / Annuler), avertissements dans `Capacites.tsx` quand deux capacités se gênent, calculs partagés dans `src/geo.ts`. Testé.
   - [x] Migration 15 (`20261201175736_tour_prolonge.sql`) : tour prolongé (15 pts, survivants, +30 s sur `round_ends_at`, `ends_at` inchangé). Une seule fois par tour pour toute la partie, même si son auteur est attrapé ; le tour suivant garde sa durée normale. Testée (15 cas).
   - [x] Tour prolongé dans `Capacites.tsx` (texte + rappel « +30 s sur ce tour »). Testé.
-  - [ ] Révélation générale (avec compte à rebours de 15 s)
+  - [x] Migration 16 (`20261201180621_revelation_generale.sql`) : révélation générale (30 pts, chasseurs, une par tour). `games.general_reveal_at` (heure prévue, lisible par les joueurs, sans l'auteur), `private.general_reveals` ; la tâche pg_cron « fin-de-tour » lance maintenant `general_reveals` puis `end_rounds` (une erreur dans la première bloquerait aussi les fins de tour). Refus si une autre est en attente ou si la partie finit avant. Testée (18 cas).
+  - [x] Révélation générale à l'écran : `src/AlerteRevelation.tsx` (compte à rebours, lu toutes les 5 s par les survivants seulement, écran allumé), 📡 sur les points révélés. Testé.
   - [ ] Message infiltré (destinataire adverse, sous le nom d'un de ses coéquipiers ; à griser si l'équipe adverse a moins de 2 joueurs)
   - À corriger après les capacités : un joueur peut lire les points des autres par l'API (`players.points`), et donc deviner une capacité activée.
 

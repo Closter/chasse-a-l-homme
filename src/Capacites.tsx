@@ -14,6 +14,12 @@ type Statut = Database['public']['Enums']['game_status']
 // Distance maximale de la fausse position (le serveur la revérifie)
 const RAYON_FAUSSE_POSITION_M = 175
 
+// Rappel affiché pour les capacités qui ne durent pas « N révélations »
+const RAPPELS: Partial<Record<NomCapacite, string>> = {
+  extend_round: '+30 s sur ce tour',
+  general_reveal: 'utilisée pendant ce tour',
+}
+
 // Textes affichés. Les coûts et les recharges, eux, viennent du serveur.
 // (Partial : les capacités pas encore codées n'ont pas de texte.)
 const TEXTES: Partial<Record<NomCapacite, { titre: string; effet: string }>> = {
@@ -24,6 +30,11 @@ const TEXTES: Partial<Record<NomCapacite, { titre: string; effet: string }>> = {
   extend_round: {
     titre: '⏰ Tour prolongé',
     effet: 'Le tour en cours dure 30 s de plus, pour tout le monde. Une seule fois par tour pour toute ton équipe.',
+  },
+  general_reveal: {
+    titre: '📡 Révélation générale',
+    effet:
+      'Après 15 s, les survivants sont révélés, sauf si leurs capacités les protègent. Ils voient un compte à rebours. Une seule fois par tour pour toute ton équipe.',
   },
   fake_position: {
     titre: '🎭 Fausse position',
@@ -164,9 +175,8 @@ export function Capacites({
       {actives.map((c) => (
         <div key={c.ability} style={{ fontSize: 12, marginTop: 2, color: '#6a1b9a' }}>
           {TEXTES[c.ability]?.titre ?? c.ability} :{' '}
-          {c.ability === 'extend_round'
-            ? '+30 s sur ce tour'
-            : `active (${c.active_rounds} révélation${c.active_rounds > 1 ? 's' : ''})`}
+          {RAPPELS[c.ability] ??
+            `active (${c.active_rounds} révélation${c.active_rounds > 1 ? 's' : ''})`}
         </div>
       ))}
 

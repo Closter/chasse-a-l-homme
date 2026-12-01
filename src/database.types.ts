@@ -179,6 +179,7 @@ export type Database = {
           current_round: number
           duration_min: number
           ends_at: string | null
+          general_reveal_at: string | null
           host_user_id: string
           hunter_count: number
           id: string
@@ -199,6 +200,7 @@ export type Database = {
           current_round?: number
           duration_min?: number
           ends_at?: string | null
+          general_reveal_at?: string | null
           host_user_id: string
           hunter_count?: number
           id?: string
@@ -219,6 +221,7 @@ export type Database = {
           current_round?: number
           duration_min?: number
           ends_at?: string | null
+          general_reveal_at?: string | null
           host_user_id?: string
           hunter_count?: number
           id?: string
