@@ -174,6 +174,8 @@
   - [x] Tour prolongé dans `Capacites.tsx` (texte + rappel « +30 s sur ce tour »). Testé.
   - [x] Migration 16 (`20261201180621_revelation_generale.sql`) : révélation générale (30 pts, chasseurs, une par tour). `games.general_reveal_at` (heure prévue, lisible par les joueurs, sans l'auteur), `private.general_reveals` ; la tâche pg_cron « fin-de-tour » lance maintenant `general_reveals` puis `end_rounds` (une erreur dans la première bloquerait aussi les fins de tour). Refus si une autre est en attente ou si la partie finit avant. Testée (18 cas).
   - [x] Révélation générale à l'écran : `src/AlerteRevelation.tsx` (compte à rebours, lu toutes les 5 s par les survivants seulement, écran allumé), 📡 sur les points révélés. Testé.
+  - [x] Migration 17 (`20261201181200_mode_test.sql`) : mode test, pour essayer les capacités sans attendre. `games.test_mode` (décoché par défaut, verrouillé au lancement), `set_test_mode` (créateur, lobby), `admin_set_points` (créateur, partie de test en cours, 0 à 1 000 points). Testée (15 cas).
+  - [x] Écran `src/ModeTest.tsx` : case « 🧪 Mode test » dans le lobby, étiquette « Partie de test » pour tous, panneau « 🧪 Admin » du créateur (+10, +50, 0, nombre précis). Marche aussi sur le site en ligne. Testé.
   - [ ] Message infiltré (destinataire adverse, sous le nom d'un de ses coéquipiers ; à griser si l'équipe adverse a moins de 2 joueurs)
   - À corriger après les capacités : un joueur peut lire les points des autres par l'API (`players.points`), et donc deviner une capacité activée.
 
@@ -188,7 +190,7 @@
 8. Capacités (survivants puis chasseurs, voir « Règles du jeu »)
 9. Lobby : création de partie, code pour rejoindre, périmètre dessiné sur la carte, durée, durée du tour, nombre de zones, attribution des équipes (tirage ou choix)
 10. Fin de partie : vainqueurs, classement, suppression des positions (RGPD)
-11. Comptes facultatifs + statistiques
+11. Comptes facultatifs + statistiques (ne pas compter les parties de test : `games.test_mode`)
 12. Déploiement de test (GitHub Pages / Cloudflare Pages)
 13. Passage à Capacitor → APK Android avec localisation en arrière-plan
 

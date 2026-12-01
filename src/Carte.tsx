@@ -11,6 +11,7 @@ import { Perimetre } from './Perimetre'
 import { Zones } from './Zones'
 import { Capacites } from './Capacites'
 import { AlerteRevelation } from './AlerteRevelation'
+import { ModeTest } from './ModeTest'
 import type { Tables } from './database.types'
 import { usePageVisible } from './visibilite'
 
@@ -56,6 +57,7 @@ type EtatPartie = Pick<
   | 'round_duration_s'
   | 'zone_count'
   | 'general_reveal_at'
+  | 'test_mode'
 >
 
 // Libellés affichés pour chaque équipe
@@ -408,7 +410,7 @@ export function Carte({ partie, onQuitter }: Props) {
         supabase
           .from('games')
           .select(
-            'status, host_user_id, hunter_count, current_round, round_ends_at, ends_at, winner, duration_min, round_duration_s, zone_count, general_reveal_at',
+            'status, host_user_id, hunter_count, current_round, round_ends_at, ends_at, winner, duration_min, round_duration_s, zone_count, general_reveal_at, test_mode',
           )
           .eq('id', partie.game_id)
           .single(), // une seule ligne attendue
@@ -569,6 +571,18 @@ export function Carte({ partie, onQuitter }: Props) {
             valeurs={etat}
             estCreateur={jeSuisCreateur}
             onEnregistre={() => setRechargementEtat((n) => n + 1)}
+          />
+        )}
+
+        {/* Mode test : case du créateur dans le lobby, puis panneau admin */}
+        {etat && (
+          <ModeTest
+            partie={partie}
+            joueurs={joueurs}
+            statut={etat.status}
+            modeTest={etat.test_mode}
+            estCreateur={jeSuisCreateur}
+            onModifie={() => setRechargementEtat((n) => n + 1)}
           />
         )}
 

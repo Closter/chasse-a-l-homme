@@ -188,6 +188,7 @@ export type Database = {
           round_ends_at: string | null
           started_at: string | null
           status: Database["public"]["Enums"]["game_status"]
+          test_mode: boolean
           team_assignment: Database["public"]["Enums"]["team_assignment"]
           winner: Database["public"]["Enums"]["team"] | null
           zone_capture_s: number
@@ -209,6 +210,7 @@ export type Database = {
           round_ends_at?: string | null
           started_at?: string | null
           status?: Database["public"]["Enums"]["game_status"]
+          test_mode?: boolean
           team_assignment?: Database["public"]["Enums"]["team_assignment"]
           winner?: Database["public"]["Enums"]["team"] | null
           zone_capture_s?: number
@@ -230,6 +232,7 @@ export type Database = {
           round_ends_at?: string | null
           started_at?: string | null
           status?: Database["public"]["Enums"]["game_status"]
+          test_mode?: boolean
           team_assignment?: Database["public"]["Enums"]["team_assignment"]
           winner?: Database["public"]["Enums"]["team"] | null
           zone_capture_s?: number
@@ -555,6 +558,10 @@ export type Database = {
           status: Database["public"]["Enums"]["zone_status"]
         }[]
       }
+      admin_set_points: {
+        Args: { p_game_id: string; p_player_id: string; p_points: number }
+        Returns: undefined
+      }
       answer_capture: {
         Args: { p_accept: boolean; p_claim_id: number }
         Returns: undefined
@@ -601,6 +608,10 @@ export type Database = {
       }
       set_perimeter: {
         Args: { p_game_id: string; p_geojson: Json }
+        Returns: undefined
+      }
+      set_test_mode: {
+        Args: { p_active: boolean; p_game_id: string }
         Returns: undefined
       }
       set_zone_candidates: {
