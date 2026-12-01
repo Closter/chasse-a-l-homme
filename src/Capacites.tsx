@@ -1,12 +1,18 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import type * as maplibregl from 'maplibre-gl'
 import { supabase, type Partie } from './supabase'
 import type { Database } from './database.types'
 import { usePageVisible } from './visibilite'
+import { ChoixPoint, type PointCarte } from './ChoixPoint'
+import { enDegres } from './geo'
 
 type NomCapacite = Database['public']['Enums']['ability']
 type Capacite = Database['public']['Functions']['my_abilities']['Returns'][number]
 type Equipe = Database['public']['Enums']['team']
 type Statut = Database['public']['Enums']['game_status']
+
+// Distance maximale de la fausse position (le serveur la revérifie)
+const RAYON_FAUSSE_POSITION_M = 175
 
 // Textes affichés. Les coûts et les recharges, eux, viennent du serveur.
 // (Partial : les capacités pas encore codées n'ont pas de texte.)
@@ -15,24 +21,62 @@ const TEXTES: Partial<Record<NomCapacite, { titre: string; effet: string }>> = {
     titre: '👻 Invisibilité',
     effet: "Ta position n'est pas révélée à la fin de ce tour.",
   },
+  fake_position: {
+    titre: '🎭 Fausse position',
+    effet: `Choisis un point à ${RAYON_FAUSSE_POSITION_M} m maximum : il est révélé à ta place à la fin de ce tour.`,
+  },
   blur: {
     titre: '🌫 Position floue',
     effet: 'Aux 3 prochaines révélations, ta position est décalée au hasard, de 80 m au maximum.',
   },
 }
 
+// Prévient quand deux capacités se gênent. Ordre appliqué par le serveur :
+// invisibilité, puis fausse position, puis position floue.
+function avertir(capacite: NomCapacite, actives: Capacite[]): string | null {
+  const active = (nom: NomCapacite) => actives.some((c) => c.ability === nom)
+  if (capacite === 'fake_position') {
+    if (active('invisibility')) return '⚠ Tu es déjà invisible ce tour-ci : elle ne servira à rien.'
+    if (active('blur')) return '⚠ Elle remplace ta position floue pour cette révélation.'
+  }
+  if (capacite === 'invisibility') {
+    if (active('fake_position')) return '⚠ Ta fausse position ne sera pas révélée.'
+    if (active('blur')) return '⚠ Ta position floue ne servira pas à cette révélation.'
+  }
+  if (capacite === 'blur' && (active('invisibility') || active('fake_position'))) {
+    return '⚠ Elle ne servira pas à cette révélation, seulement aux 2 suivantes.'
+  }
+  return null
+}
+
 type Props = {
   partie: Partie
+  carte: maplibregl.Map | null
+  maPosition: PointCarte | null
   statut: Statut | undefined
   monEquipe: Equipe | null
   mesPoints: number
   tour: number | undefined
   onUtilisee: () => void // pour que la carte relise mes points tout de suite
+  onDessin: (actif: boolean) => void // vrai pendant le choix d'un point
 }
 
-export function Capacites({ partie, statut, monEquipe, mesPoints, tour, onUtilisee }: Props) {
+export function Capacites({
+  partie,
+  carte,
+  maPosition,
+  statut,
+  monEquipe,
+  mesPoints,
+  tour,
+  onUtilisee,
+  onDessin,
+}: Props) {
   const [capacites, setCapacites] = useState<Capacite[]>([])
   const [ouvert, setOuvert] = useState(false)
+  // Choix d'un point en cours : on retient pour quelle équipe, afin que le
+  // choix s'arrête tout seul si je suis attrapé entre-temps
+  const [choixPour, setChoixPour] = useState<Equipe | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
   const [rechargement, setRechargement] = useState(0)
@@ -63,23 +107,48 @@ export function Capacites({ partie, statut, monEquipe, mesPoints, tour, onUtilis
     setRechargement((n) => n + 1)
   }
 
-  async function utiliser(capacite: NomCapacite) {
+  // Fausse position : fermer la fenêtre, cadrer la carte sur le cercle,
+  // puis laisser le joueur toucher un point
+  function commencerChoix() {
+    if (!carte || !maPosition) return
+    const { lat, lng } = maPosition
+    const { dLat, dLng } = enDegres(lat, RAYON_FAUSSE_POSITION_M)
+    carte.fitBounds(
+      [
+        [lng - dLng, lat - dLat],
+        [lng + dLng, lat + dLat],
+      ],
+      { padding: 40 },
+    )
+    setErreur(null)
+    setOuvert(false)
+    setChoixPour(monEquipe)
+  }
+
+  // « point » n'est fourni que pour la fausse position
+  async function utiliser(capacite: NomCapacite, point?: PointCarte) {
     setEnCours(true)
     setErreur(null)
     const { error } = await supabase.rpc('use_ability', {
       p_game_id: partie.game_id,
       p_ability: capacite,
+      p_lat: point?.lat,
+      p_lng: point?.lng,
     })
     setEnCours(false)
     setRechargement((n) => n + 1)
     onUtilisee()
     if (error) setErreur(error.message) // message en français du serveur
-    else setOuvert(false)
+    else {
+      setOuvert(false)
+      setChoixPour(null)
+    }
   }
 
   if (!enPartie || !monEquipe) return null
 
   const actives = capacites.filter((c) => c.active_rounds > 0)
+  const fausse = capacites.find((c) => c.ability === 'fake_position')
 
   return (
     <div style={{ marginTop: 4 }}>
@@ -95,6 +164,21 @@ export function Capacites({ partie, statut, monEquipe, mesPoints, tour, onUtilis
         </div>
       ))}
 
+      {choixPour === monEquipe && carte && maPosition && fausse && (
+        <ChoixPoint
+          carte={carte}
+          centre={maPosition}
+          rayonM={RAYON_FAUSSE_POSITION_M}
+          cout={fausse.cost}
+          avertissement={avertir('fake_position', actives)}
+          erreur={erreur}
+          enCours={enCours}
+          onDessin={onDessin}
+          onValider={(point) => utiliser('fake_position', point)}
+          onAnnuler={() => setChoixPour(null)}
+        />
+      )}
+
       {ouvert && (
         <div style={styles.voile}>
           <div style={styles.boite}>
@@ -104,22 +188,32 @@ export function Capacites({ partie, statut, monEquipe, mesPoints, tour, onUtilis
               const texte = TEXTES[c.ability]
               const manque = c.cost - mesPoints
               // Le serveur revérifie tout : griser le bouton n'est qu'une aide
-              const bloquee = c.recharge_rounds > 0 || manque > 0
+              const choisirPoint = c.ability === 'fake_position'
+              const sansGps = choisirPoint && (!carte || !maPosition)
+              const bloquee = c.recharge_rounds > 0 || manque > 0 || sansGps
+              const avertissement = bloquee ? null : avertir(c.ability, actives)
               return (
                 <div key={c.ability} style={styles.carte}>
                   <div style={{ fontWeight: 'bold' }}>{texte?.titre ?? c.ability}</div>
                   <div style={{ fontSize: 13 }}>{texte?.effet}</div>
+                  {avertissement && (
+                    <div style={{ fontSize: 13, color: '#b25000' }}>{avertissement}</div>
+                  )}
                   <button
                     type="button"
                     style={styles.bouton}
                     disabled={bloquee || enCours}
-                    onClick={() => utiliser(c.ability)}
+                    onClick={() => (choisirPoint ? commencerChoix() : utiliser(c.ability))}
                   >
                     {c.recharge_rounds > 0
                       ? `⏳ Recharge : ${c.recharge_rounds} tour${c.recharge_rounds > 1 ? 's' : ''}`
                       : manque > 0
                         ? `${c.cost} pts (il t'en manque ${manque})`
-                        : `Activer pour ${c.cost} pts`}
+                        : sansGps
+                          ? 'En attente de ta position…'
+                          : choisirPoint
+                            ? `Choisir un point (${c.cost} pts)`
+                            : `Activer pour ${c.cost} pts`}
                   </button>
                 </div>
               )

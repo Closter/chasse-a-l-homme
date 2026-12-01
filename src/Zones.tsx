@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import type * as maplibregl from 'maplibre-gl'
-import type { Feature, FeatureCollection, Polygon } from 'geojson'
+import type { Feature, FeatureCollection } from 'geojson'
 import { supabase, type Partie } from './supabase'
 import type { Database } from './database.types'
 import { usePageVisible } from './visibilite'
+import { cercle } from './geo'
 
 type Zone = Database['public']['Functions']['active_zones']['Returns'][number]
 type Equipe = Database['public']['Enums']['team']
@@ -19,21 +20,6 @@ type Props = {
   carte: maplibregl.Map | null
   statut: Statut | undefined
   monEquipe: Equipe | null
-}
-
-// MapLibre ne sait pas dessiner un cercle « en mètres » : on l'approche par
-// un polygone de 48 côtés. Un degré de latitude fait environ 111 320 m ;
-// un degré de longitude est plus court quand on s'éloigne de l'équateur
-// (multiplié par le cosinus de la latitude).
-function cercle(lat: number, lng: number, rayonM: number): Polygon {
-  const points: [number, number][] = []
-  const dLat = rayonM / 111_320
-  const dLng = rayonM / (111_320 * Math.cos((lat * Math.PI) / 180))
-  for (let i = 0; i <= 48; i++) {
-    const angle = (i / 48) * 2 * Math.PI
-    points.push([lng + dLng * Math.cos(angle), lat + dLat * Math.sin(angle)])
-  }
-  return { type: 'Polygon', coordinates: [points] }
 }
 
 export function Zones({ partie, carte, statut, monEquipe }: Props) {

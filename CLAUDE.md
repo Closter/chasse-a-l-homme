@@ -80,6 +80,7 @@
 
 ### Règles d'interaction (proposées, à valider)
 - Le serveur vérifie toutes les capacités : solde de points suffisant, recharge terminée, distance ≤ 175 m pour la fausse position.
+- Si plusieurs capacités sont actives, l'ordre est : **invisibilité**, puis **fausse position** (révélée telle quelle, sans flou), puis **position floue**.
 - La **révélation générale** respecte les capacités actives des survivants (invisibilité, fausse position, position floue). Sinon, ces capacités ne serviraient à rien face à elle.
 - Pendant les 15 s qui précèdent la révélation générale, les survivants voient un **compte à rebours**. Ils ont donc le temps de réagir (fuir, activer une capacité).
 - Pour le message infiltré, l'expéditeur choisit sous quel nom le message apparaît. Le serveur garde la trace du vrai expéditeur, pour l'afficher en fin de partie.
@@ -166,7 +167,8 @@
   - [x] Migration 12 (`20261130183455_capacites_base.sql`) : `private.ability_catalog` (seul endroit des coûts et durées), `use_ability` (points, recharge de 3 tours, refus si le tour se termine), `my_abilities`, `private.insert_reveals` (révélations après capacités, réutilisable pour la révélation générale), `ability_uses.team` (les capacités de survivant s'arrêtent à la capture). Invisibilité et position floue. Testée (28 cas).
   - [x] Migration 13 (`20261130184142_flou_80_m.sql`) : la position floue passe de 40 à 80 m maximum (dans `private.insert_reveals`). Testée (5 cas, dont 300 tirages).
   - [x] Écran `src/Capacites.tsx` : bouton « ⚡ Capacités », coûts et recharges lus sur le serveur (sans lecture répétée), rappel des capacités actives. Testé.
-  - [ ] Fausse position (migration 14 : point choisi sur la carte, 175 m maximum, les deux équipes)
+  - [x] Migration 14 (`20261130184906_fausse_position.sql`) : fausse position (20 pts survivant, 15 pts chasseur). `use_ability` reçoit en plus `p_lat` / `p_lng` (facultatifs) et vérifie, avant le paiement, une position reçue il y a moins d'une minute et un point à 175 m maximum ; `insert_reveals` révèle ce point. Testée (18 cas).
+  - [x] Choix du point : `src/ChoixPoint.tsx` (cercle violet de 175 m, point à toucher, Valider / Annuler), avertissements dans `Capacites.tsx` quand deux capacités se gênent, calculs partagés dans `src/geo.ts`. Testé.
   - [ ] Tour prolongé
   - [ ] Révélation générale (avec compte à rebours de 15 s)
   - [ ] Message infiltré (destinataire adverse, sous le nom d'un de ses coéquipiers ; à griser si l'équipe adverse a moins de 2 joueurs)

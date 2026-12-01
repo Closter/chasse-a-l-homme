@@ -635,6 +635,8 @@ export type Database = {
         Args: {
           p_ability: Database["public"]["Enums"]["ability"]
           p_game_id: string
+          p_lat?: number
+          p_lng?: number
         }
         Returns: undefined
       }

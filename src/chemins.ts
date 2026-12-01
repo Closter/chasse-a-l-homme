@@ -7,6 +7,7 @@
 // Il ne reçoit que les coins du périmètre, aucune position de joueur.
 
 import type { Polygon } from 'geojson'
+import { distanceM } from './geo'
 
 const OVERPASS = 'https://overpass-api.de/api/interpreter'
 const ECART_M = 20 // un point candidat tous les 20 m le long des chemins
@@ -15,13 +16,6 @@ const MAX_POINTS = 3000 // limite acceptée par le serveur
 // La réponse d'Overpass (seulement ce qu'on utilise)
 type ReponseOverpass = {
   elements: { type: string; geometry?: { lat: number; lon: number }[] }[]
-}
-
-// Distance approximative en mètres entre deux points proches
-function distanceM(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const dLat = (lat2 - lat1) * 111_320
-  const dLng = (lng2 - lng1) * 111_320 * Math.cos((lat1 * Math.PI) / 180)
-  return Math.hypot(dLat, dLng)
 }
 
 // Renvoie une liste de points [longitude, latitude] (au plus 3 000)

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 // « ?url » : Vite ne charge pas le fichier, il nous donne juste son adresse
@@ -130,8 +130,14 @@ export function Carte({ partie, onQuitter }: Props) {
   // La même carte, mais en état : le composant Perimetre en a besoin, et
   // doit être redessiné quand elle est prête (une ref ne le préviendrait pas)
   const [carteChargee, setCarteChargee] = useState<maplibregl.Map | null>(null)
-  // Vrai pendant le dessin du périmètre : le mode debug ignore alors les clics
+  // Vrai pendant le dessin du périmètre ou le choix d'un point :
+  // le mode debug ignore alors les clics
   const dessinRef = useRef(false)
+  // useCallback : garde la MÊME fonction d'un affichage à l'autre. Sinon, les
+  // effets qui en dépendent (ChoixPoint) seraient relancés chaque seconde.
+  const signalerDessin = useCallback((actif: boolean) => {
+    dessinRef.current = actif
+  }, [])
   const marqueurRef = useRef<maplibregl.Marker | null>(null)
   // Marqueurs des autres joueurs, rangés par identifiant de joueur
   const autresRef = useRef(new Map<string, maplibregl.Marker>())
@@ -556,9 +562,7 @@ export function Carte({ partie, onQuitter }: Props) {
           carte={carteChargee}
           enLobby={enLobby}
           estCreateur={jeSuisCreateur}
-          onDessin={(actif) => {
-            dessinRef.current = actif
-          }}
+          onDessin={signalerDessin}
         />
 
         {/* Lancement : bouton pour le créateur, message d'attente pour les autres */}
@@ -609,11 +613,14 @@ export function Carte({ partie, onQuitter }: Props) {
         {/* Capacités : bouton ⚡, fenêtre d'activation, rappel des effets actifs */}
         <Capacites
           partie={partie}
+          carte={carteChargee}
+          maPosition={position && { lat: position.latitude, lng: position.longitude }}
           statut={etat?.status}
           monEquipe={monEquipe}
           mesPoints={mesPoints}
           tour={etat?.current_round}
           onUtilisee={() => setRechargementEtat((n) => n + 1)}
+          onDessin={signalerDessin}
         />
 
         {/* Capture : bouton du chasseur, alerte du survivant */}
