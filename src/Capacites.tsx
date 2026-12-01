@@ -21,6 +21,10 @@ const TEXTES: Partial<Record<NomCapacite, { titre: string; effet: string }>> = {
     titre: '👻 Invisibilité',
     effet: "Ta position n'est pas révélée à la fin de ce tour.",
   },
+  extend_round: {
+    titre: '⏰ Tour prolongé',
+    effet: 'Le tour en cours dure 30 s de plus, pour tout le monde. Une seule fois par tour pour toute ton équipe.',
+  },
   fake_position: {
     titre: '🎭 Fausse position',
     effet: `Choisis un point à ${RAYON_FAUSSE_POSITION_M} m maximum : il est révélé à ta place à la fin de ce tour.`,
@@ -159,8 +163,10 @@ export function Capacites({
       {/* Rappel des capacités actives, même fenêtre fermée */}
       {actives.map((c) => (
         <div key={c.ability} style={{ fontSize: 12, marginTop: 2, color: '#6a1b9a' }}>
-          {TEXTES[c.ability]?.titre ?? c.ability} : active ({c.active_rounds} révélation
-          {c.active_rounds > 1 ? 's' : ''})
+          {TEXTES[c.ability]?.titre ?? c.ability} :{' '}
+          {c.ability === 'extend_round'
+            ? '+30 s sur ce tour'
+            : `active (${c.active_rounds} révélation${c.active_rounds > 1 ? 's' : ''})`}
         </div>
       ))}
 

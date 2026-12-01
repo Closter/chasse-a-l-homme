@@ -66,7 +66,7 @@
 |---|---|---|
 | Message infiltré | Envoie un message privé à un chasseur, affiché sous le nom d'un autre chasseur | 10 |
 | Position floue | Pendant **3 tours**, la position révélée est un point au hasard dans un cercle de **80 m** de rayon autour de la vraie position | 10 |
-| Tour prolongé | Le tour en cours dure **30 s de plus**, pour tout le monde | 15 |
+| Tour prolongé | Le tour en cours dure **30 s de plus**, pour tout le monde (**une seule fois par tour** pour toute l'équipe) | 15 |
 | Fausse position | Le joueur choisit un point à **175 m maximum** de sa vraie position : c'est ce point qui est révélé au prochain tour | 20 |
 | Invisibilité | La position n'est **pas révélée** au prochain tour | 25 |
 
@@ -163,13 +163,15 @@
   - [x] Écran `src/Zones.tsx` : disques jaunes (vert quand j'y suis), chrono « Capture de zone : 15 / 30 s », « +10 pts à la fin du tour ». Testé (capture + points en fin de tour).
   - [x] Migration 11 (`20261129184458_zones_sur_chemins.sql`) : table interne `zone_candidates`, `set_zone_candidates` (créateur, lobby, 3 000 points max, hors périmètre ignorés), `spawn_zone` tire d'abord parmi ces points, sinon au hasard. Testée (11 cas).
   - [x] `src/chemins.ts` : à la validation du périmètre, requête Overpass (OpenStreetMap) des trottoirs, chemins, rues calmes, places et parcs (sans grands axes, voies ferrées, passages piétons, ni lieux privés), découpés en points tous les 20 m et envoyés au serveur. Message au créateur dans `Perimetre.tsx`. Testé.
+- Publication : `deploy.yml` a deux tâches (`compilation`, puis `publication`), car la mise en ligne ne trouvait parfois pas l'artifact tout juste envoyé (« No artifacts named github-pages »). Si l'erreur revient : onglet Actions > « Re-run failed jobs ».
 - [ ] 19. Feuille de route n° 8 : capacités.
   - [x] Migration 12 (`20261130183455_capacites_base.sql`) : `private.ability_catalog` (seul endroit des coûts et durées), `use_ability` (points, recharge de 3 tours, refus si le tour se termine), `my_abilities`, `private.insert_reveals` (révélations après capacités, réutilisable pour la révélation générale), `ability_uses.team` (les capacités de survivant s'arrêtent à la capture). Invisibilité et position floue. Testée (28 cas).
   - [x] Migration 13 (`20261130184142_flou_80_m.sql`) : la position floue passe de 40 à 80 m maximum (dans `private.insert_reveals`). Testée (5 cas, dont 300 tirages).
   - [x] Écran `src/Capacites.tsx` : bouton « ⚡ Capacités », coûts et recharges lus sur le serveur (sans lecture répétée), rappel des capacités actives. Testé.
   - [x] Migration 14 (`20261130184906_fausse_position.sql`) : fausse position (20 pts survivant, 15 pts chasseur). `use_ability` reçoit en plus `p_lat` / `p_lng` (facultatifs) et vérifie, avant le paiement, une position reçue il y a moins d'une minute et un point à 175 m maximum ; `insert_reveals` révèle ce point. Testée (18 cas).
   - [x] Choix du point : `src/ChoixPoint.tsx` (cercle violet de 175 m, point à toucher, Valider / Annuler), avertissements dans `Capacites.tsx` quand deux capacités se gênent, calculs partagés dans `src/geo.ts`. Testé.
-  - [ ] Tour prolongé
+  - [x] Migration 15 (`20261201175736_tour_prolonge.sql`) : tour prolongé (15 pts, survivants, +30 s sur `round_ends_at`, `ends_at` inchangé). Une seule fois par tour pour toute la partie, même si son auteur est attrapé ; le tour suivant garde sa durée normale. Testée (15 cas).
+  - [x] Tour prolongé dans `Capacites.tsx` (texte + rappel « +30 s sur ce tour »). Testé.
   - [ ] Révélation générale (avec compte à rebours de 15 s)
   - [ ] Message infiltré (destinataire adverse, sous le nom d'un de ses coéquipiers ; à griser si l'équipe adverse a moins de 2 joueurs)
   - À corriger après les capacités : un joueur peut lire les points des autres par l'API (`players.points`), et donc deviner une capacité activée.
