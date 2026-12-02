@@ -653,6 +653,7 @@ export function Carte({ partie, onQuitter }: Props) {
           partie={partie}
           carte={carteChargee}
           maPosition={position && { lat: position.latitude, lng: position.longitude }}
+          joueurs={joueurs}
           statut={etat?.status}
           monEquipe={monEquipe}
           mesPoints={mesPoints}

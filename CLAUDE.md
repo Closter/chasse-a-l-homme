@@ -164,7 +164,7 @@
   - [x] Migration 11 (`20261129184458_zones_sur_chemins.sql`) : table interne `zone_candidates`, `set_zone_candidates` (créateur, lobby, 3 000 points max, hors périmètre ignorés), `spawn_zone` tire d'abord parmi ces points, sinon au hasard. Testée (11 cas).
   - [x] `src/chemins.ts` : à la validation du périmètre, requête Overpass (OpenStreetMap) des trottoirs, chemins, rues calmes, places et parcs (sans grands axes, voies ferrées, passages piétons, ni lieux privés), découpés en points tous les 20 m et envoyés au serveur. Message au créateur dans `Perimetre.tsx`. Testé.
 - Publication : `deploy.yml` a deux tâches (`compilation`, puis `publication`), car la mise en ligne ne trouvait parfois pas l'artifact tout juste envoyé (« No artifacts named github-pages »). Si l'erreur revient : onglet Actions > « Re-run failed jobs ».
-- [ ] 19. Feuille de route n° 8 : capacités.
+- [x] 19. Feuille de route n° 8 : capacités.
   - [x] Migration 12 (`20261130183455_capacites_base.sql`) : `private.ability_catalog` (seul endroit des coûts et durées), `use_ability` (points, recharge de 3 tours, refus si le tour se termine), `my_abilities`, `private.insert_reveals` (révélations après capacités, réutilisable pour la révélation générale), `ability_uses.team` (les capacités de survivant s'arrêtent à la capture). Invisibilité et position floue. Testée (28 cas).
   - [x] Migration 13 (`20261130184142_flou_80_m.sql`) : la position floue passe de 40 à 80 m maximum (dans `private.insert_reveals`). Testée (5 cas, dont 300 tirages).
   - [x] Écran `src/Capacites.tsx` : bouton « ⚡ Capacités », coûts et recharges lus sur le serveur (sans lecture répétée), rappel des capacités actives. Testé.
@@ -176,7 +176,8 @@
   - [x] Révélation générale à l'écran : `src/AlerteRevelation.tsx` (compte à rebours, lu toutes les 5 s par les survivants seulement, écran allumé), 📡 sur les points révélés. Testé.
   - [x] Migration 17 (`20261201181200_mode_test.sql`) : mode test, pour essayer les capacités sans attendre. `games.test_mode` (décoché par défaut, verrouillé au lancement), `set_test_mode` (créateur, lobby), `admin_set_points` (créateur, partie de test en cours, 0 à 1 000 points). Testée (15 cas).
   - [x] Écran `src/ModeTest.tsx` : case « 🧪 Mode test » dans le lobby, étiquette « Partie de test » pour tous, panneau « 🧪 Admin » du créateur (+10, +50, 0, nombre précis). Marche aussi sur le site en ligne. Testé.
-  - [ ] Message infiltré (destinataire adverse, sous le nom d'un de ses coéquipiers ; à griser si l'équipe adverse a moins de 2 joueurs)
+  - [x] Migration 18 (`20261202182411_message_infiltre.sql`) : message infiltré (10 pts, les deux équipes). Le corps de `use_ability` passe dans `private.activer_capacite` (partagée) ; `use_ability` refuse le message infiltré ; `send_infiltrated_message` vérifie destinataire adverse, nom affiché = coéquipier du destinataire, texte 1–500, PUIS paie, PUIS enregistre (`sender_id` = vrai expéditeur, jamais renvoyé par `my_messages`). Testée (20 cas, dont les autres capacités).
+  - [x] Formulaire dans `Capacites.tsx` (destinataire, nom affiché, texte ; grisé si l'équipe adverse a moins de 2 joueurs). Testé à 3 joueurs.
   - À corriger après les capacités : un joueur peut lire les points des autres par l'API (`players.points`), et donc deviner une capacité activée.
 
 ## Feuille de route
