@@ -183,10 +183,11 @@
   - [x] `Carte.tsx` (liste via `game_players`, points des coéquipiers affichés) et `ModeTest.tsx`. Testé.
   - Piège : une nouvelle colonne de `players` n'est pas lisible tant qu'on n'ajoute pas `grant select (colonne) on public.players to authenticated`.
 
-- [ ] 21. Feuille de route n° 10 : fin de partie.
+- [x] 21. Feuille de route n° 10 : fin de partie.
   - [x] Migration 20 (`20261204192742_fin_de_partie.sql`) : déclencheur `nettoyage_fin_de_partie` (passage à `finished`, par le temps ou par la dernière capture) qui efface positions, révélations, présences dans les zones, points des fausses positions, et fait expirer les demandes de capture ; `final_results` (classement : équipe gagnante d'abord, puis points ; captures et zones par joueur) et `infiltrated_messages` (vrai auteur, nom affiché, destinataire, texte ; visibles par tous), seulement une fois la partie finie. Testée (11 cas, les deux façons de finir).
   - [x] Écran `src/FinDePartie.tsx` (s'ouvre tout seul : vainqueur, classement, messages infiltrés, « Voir la carte » / « Quitter la partie ») ; `Carte.tsx` n'envoie plus la position une fois la partie finie. Testé.
-  - À faire : ménage des parties abandonnées (lobby ou jamais finies), qui gardent leurs positions.
+  - [x] Migration 21 (`20261204202012_menage_parties.sql`) : `private.menage_parties()` supprime les parties créées il y a plus de 24 h (sauf une partie en cours avant son heure de fin), tout le reste part en cascade ; tâche pg_cron « menage-parties » toutes les heures (minute 17). Testée (8 cas).
+  - Pour l'étape 11 : enregistrer les statistiques dans une table à part AVANT ce ménage. Les comptes anonymes (auth.users) ne sont pas supprimés.
 
 ## Feuille de route
 1. Carte MapLibre avec ma position
