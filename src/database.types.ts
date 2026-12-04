@@ -571,6 +571,18 @@ export type Database = {
         Returns: undefined
       }
       create_game: { Args: { p_name: string }; Returns: Json }
+      final_results: {
+        Args: { p_game_id: string }
+        Returns: {
+          captured_at: string | null
+          captures: number
+          id: string
+          name: string
+          points: number
+          team: Database["public"]["Enums"]["team"] | null
+          zones: number
+        }[]
+      }
       game_players: {
         Args: { p_game_id: string }
         Returns: {
@@ -581,6 +593,16 @@ export type Database = {
         }[]
       }
       get_perimeter: { Args: { p_game_id: string }; Returns: Json }
+      infiltrated_messages: {
+        Args: { p_game_id: string }
+        Returns: {
+          content: string
+          created_at: string
+          display_name: string
+          recipient_name: string
+          sender_name: string
+        }[]
+      }
       join_game: { Args: { p_code: string; p_name: string }; Returns: Json }
       latest_reveals: {
         Args: { p_game_id: string }

@@ -12,6 +12,7 @@ import { Zones } from './Zones'
 import { Capacites } from './Capacites'
 import { AlerteRevelation } from './AlerteRevelation'
 import { ModeTest } from './ModeTest'
+import { FinDePartie } from './FinDePartie'
 import type { Database, Tables } from './database.types'
 import { usePageVisible } from './visibilite'
 
@@ -108,6 +109,9 @@ export function Carte({ partie, onQuitter }: Props) {
   const [erreur, setErreur] = useState<string | null>(null)
   const [envoi, setEnvoi] = useState('Position pas encore envoyée')
   const [joueurs, setJoueurs] = useState<Joueur[]>([])
+  // Partie terminée : on n'envoie plus sa position (le serveur la refuse
+  // de toute façon). Une « ref », car l'envoi est réglé une seule fois.
+  const termineeRef = useRef(false)
   const [etat, setEtat] = useState<EtatPartie | null>(null)
   const [monId, setMonId] = useState<string | null>(null) // mon identifiant Supabase
   // Joueurs cochés « chasseur » par le créateur (Set = ensemble sans doublon)
@@ -189,7 +193,7 @@ export function Carte({ partie, onQuitter }: Props) {
     // 2. Envoyer la dernière position connue au serveur
     let derniere: Position | null = null
     async function envoyer() {
-      if (!derniere) return
+      if (!derniere || termineeRef.current) return
       const { error } = await supabase.rpc('send_position', {
         p_game_id: partie.game_id,
         p_lat: derniere.latitude,
@@ -418,7 +422,10 @@ export function Carte({ partie, onQuitter }: Props) {
       if (reponseJoueurs.error) setErreur(reponseJoueurs.error.message)
       else setJoueurs(reponseJoueurs.data)
       if (reponsePartie.error) setErreur(reponsePartie.error.message)
-      else setEtat(reponsePartie.data)
+      else {
+        setEtat(reponsePartie.data)
+        termineeRef.current = reponsePartie.data.status === 'finished'
+      }
     }
     charger()
     const minuterie = setInterval(charger, LECTURE_JOUEURS_MS)
@@ -630,11 +637,13 @@ export function Carte({ partie, onQuitter }: Props) {
           heureConnue={heureGenerale}
           maintenant={maintenant}
         />
-        {etat?.status === 'finished' && (
-          <div style={{ fontWeight: 'bold' }}>
-            Partie terminée : victoire des {etat.winner === 'hunter' ? 'chasseurs' : 'survivants'}
-          </div>
-        )}
+        {/* Fin de partie : vainqueur, classement, messages infiltrés */}
+        <FinDePartie
+          partie={partie}
+          statut={etat?.status}
+          gagnant={etat?.winner}
+          onQuitter={onQuitter}
+        />
 
         {erreur && <div style={{ color: 'crimson' }}>{erreur}</div>}
         {position ? (
