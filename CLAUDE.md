@@ -178,7 +178,10 @@
   - [x] Écran `src/ModeTest.tsx` : case « 🧪 Mode test » dans le lobby, étiquette « Partie de test » pour tous, panneau « 🧪 Admin » du créateur (+10, +50, 0, nombre précis). Marche aussi sur le site en ligne. Testé.
   - [x] Migration 18 (`20261202182411_message_infiltre.sql`) : message infiltré (10 pts, les deux équipes). Le corps de `use_ability` passe dans `private.activer_capacite` (partagée) ; `use_ability` refuse le message infiltré ; `send_infiltrated_message` vérifie destinataire adverse, nom affiché = coéquipier du destinataire, texte 1–500, PUIS paie, PUIS enregistre (`sender_id` = vrai expéditeur, jamais renvoyé par `my_messages`). Testée (20 cas, dont les autres capacités).
   - [x] Formulaire dans `Capacites.tsx` (destinataire, nom affiché, texte ; grisé si l'équipe adverse a moins de 2 joueurs). Testé à 3 joueurs.
-  - À corriger après les capacités : un joueur peut lire les points des autres par l'API (`players.points`), et donc deviner une capacité activée.
+- [x] 20. Points cachés aux adversaires.
+  - [x] Migration 19 (`20261204175231_points_caches.sql`) : `players.points` n'est plus lisible directement (droits colonne par colonne) ; `game_players` renvoie les joueurs avec les points de moi et de mes coéquipiers (null pour les adversaires ; tout pour le créateur d'une partie de test et une fois la partie finie). Retrait de TRUNCATE / REFERENCES / TRIGGER sur toutes les tables (TRUNCATE ignore la RLS), aussi pour les futures tables. Testée (11 cas).
+  - [x] `Carte.tsx` (liste via `game_players`, points des coéquipiers affichés) et `ModeTest.tsx`. Testé.
+  - Piège : une nouvelle colonne de `players` n'est pas lisible tant qu'on n'ajoute pas `grant select (colonne) on public.players to authenticated`.
 
 ## Feuille de route
 1. Carte MapLibre avec ma position

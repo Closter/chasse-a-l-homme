@@ -1,8 +1,8 @@
 import { useState, type CSSProperties } from 'react'
 import { supabase, type Partie } from './supabase'
-import type { Database, Tables } from './database.types'
+import type { Database } from './database.types'
 
-type Joueur = Pick<Tables<'players'>, 'id' | 'name' | 'team' | 'points'>
+type Joueur = Database['public']['Functions']['game_players']['Returns'][number]
 type Statut = Database['public']['Enums']['game_status']
 
 const POINTS_MAX = 1000 // même limite que le serveur
@@ -59,17 +59,15 @@ export function ModeTest({ partie, joueurs, statut, modeTest, estCreateur, onMod
   async function ajouter(idJoueur: string, ajout: number) {
     setEnCours(true)
     setErreur(null)
-    const { data, error } = await supabase
-      .from('players')
-      .select('points')
-      .eq('id', idJoueur)
-      .single()
-    if (error) {
+    // (game_players : le créateur d'une partie de test voit tous les points)
+    const { data, error } = await supabase.rpc('game_players', { p_game_id: partie.game_id })
+    const actuels = data?.find((j) => j.id === idJoueur)?.points
+    if (error || actuels == null) {
       setEnCours(false)
-      setErreur(error.message)
+      setErreur(error?.message ?? 'Points introuvables')
       return
     }
-    await fixer(idJoueur, Math.min(POINTS_MAX, data.points + ajout))
+    await fixer(idJoueur, Math.min(POINTS_MAX, actuels + ajout))
   }
 
   const enLobby = statut === 'lobby'
@@ -115,7 +113,7 @@ export function ModeTest({ partie, joueurs, statut, modeTest, estCreateur, onMod
               return (
                 <div key={j.id} style={styles.joueur}>
                   <div>
-                    {j.team === 'hunter' ? '🔴' : '🟢'} <strong>{j.name}</strong> : {j.points} pts
+                    {j.team === 'hunter' ? '🔴' : '🟢'} <strong>{j.name}</strong> : {j.points ?? '?'} pts
                   </div>
                   <div style={styles.boutons}>
                     <button type="button" disabled={enCours} onClick={() => ajouter(j.id, 10)}>

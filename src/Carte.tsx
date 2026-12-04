@@ -12,7 +12,7 @@ import { Zones } from './Zones'
 import { Capacites } from './Capacites'
 import { AlerteRevelation } from './AlerteRevelation'
 import { ModeTest } from './ModeTest'
-import type { Tables } from './database.types'
+import type { Database, Tables } from './database.types'
 import { usePageVisible } from './visibilite'
 
 // MapLibre calcule les tuiles dans un « worker » (un fil d'exécution séparé).
@@ -41,7 +41,8 @@ type Position = {
 }
 
 // Un joueur tel qu'on l'affiche : 4 colonnes de la table players
-type Joueur = Pick<Tables<'players'>, 'id' | 'name' | 'team' | 'points'>
+// Points : null pour les adversaires (le serveur les cache)
+type Joueur = Database['public']['Functions']['game_players']['Returns'][number]
 
 // L'état de la partie : quelques colonnes de la table games
 type EtatPartie = Pick<
@@ -402,11 +403,9 @@ export function Carte({ partie, onQuitter }: Props) {
     async function charger() {
       // Les deux requêtes partent en même temps (Promise.all)
       const [reponseJoueurs, reponsePartie] = await Promise.all([
-        supabase
-          .from('players')
-          .select('id, name, team, points')
-          .eq('game_id', partie.game_id)
-          .order('joined_at'),
+        // Les points des adversaires arrivent vides (null) : seul le
+        // serveur décide qui voit quoi
+        supabase.rpc('game_players', { p_game_id: partie.game_id }),
         supabase
           .from('games')
           .select(
@@ -560,6 +559,8 @@ export function Carte({ partie, onQuitter }: Props) {
               {j.name}
               {j.id === partie.player_id && ' (toi)'}
               {j.team && ` · ${NOM_EQUIPE[j.team]}`}
+              {/* Points : les miens et ceux de mes coéquipiers seulement */}
+              {!enLobby && j.points !== null && ` · ${j.points} pts`}
             </li>
           ))}
         </ul>
