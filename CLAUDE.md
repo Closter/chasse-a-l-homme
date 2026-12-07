@@ -88,8 +88,8 @@
 ## Contraintes du projet
 - Projet **non lucratif** : **0 € de budget**, uniquement des services gratuits.
 - **Android uniquement** (pas d'iOS).
-- Approche : **web app d'abord** pour mettre au point les règles, puis **Capacitor** pour la transformer en APK Android (localisation en arrière-plan via un plugin Capacitor), sans réécrire le code.
-- Distribution finale : APK sur GitHub Releases (et éventuellement Obtainium pour les mises à jour). Pas de Play Store.
+- Approche : **web app uniquement**, publiée sur **GitHub Pages**. Décision (décembre 2026) : pas de Capacitor ni d'APK.
+- Conséquence : un site web ne peut pas envoyer la position écran éteint (le navigateur met la page en pause). Il faut garder l'écran allumé pendant la partie.
 
 ## Pile technique
 - **Vite + React + TypeScript**
@@ -189,6 +189,8 @@
   - [x] Migration 21 (`20261204202012_menage_parties.sql`) : `private.menage_parties()` supprime les parties créées il y a plus de 24 h (sauf une partie en cours avant son heure de fin), tout le reste part en cascade ; tâche pg_cron « menage-parties » toutes les heures (minute 17). Testée (8 cas).
   - Pour l'étape 11 : enregistrer les statistiques dans une table à part AVANT ce ménage. Les comptes anonymes (auth.users) ne sont pas supprimés.
 
+- [ ] 22. Site installable comme une application (PWA) : `public/manifest.webmanifest` (nom, plein écran, portrait, couleurs), icônes `public/icon-192.png` et `icon-512.png` (cible rouge, dessin dans la zone sûre pour la découpe d'Android), liens dans `index.html` (Vite ajoute `/chasse-a-l-homme/` à la compilation). À tester sur le site en ligne (Chrome > ⋮ > « Installer l'application »).
+
 ## Feuille de route
 1. Carte MapLibre avec ma position
 2. Projet Supabase + tables : `games`, `players` (équipe, statut), `positions`, `zones` (polygones PostGIS), `captures`
@@ -202,7 +204,7 @@
 10. Fin de partie : vainqueurs, classement, suppression des positions (RGPD)
 11. Comptes facultatifs + statistiques (ne pas compter les parties de test : `games.test_mode`)
 12. Déploiement de test (GitHub Pages / Cloudflare Pages)
-13. Passage à Capacitor → APK Android avec localisation en arrière-plan
+13. ~~Passage à Capacitor → APK Android~~ : abandonné, le jeu reste un site sur GitHub Pages
 
 ## Consignes pour l'assistant
 - Répondre en **français**.

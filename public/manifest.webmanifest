@@ -1,0 +1,17 @@
+{
+  "name": "Chasse à l'homme",
+  "short_name": "Chasse",
+  "description": "Jeu de chasse à l'homme en ville : survivants contre chasseurs.",
+  "lang": "fr",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1f2a1f",
+  "theme_color": "#1f2a1f",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
