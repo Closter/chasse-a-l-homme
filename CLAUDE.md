@@ -197,6 +197,7 @@
   - [x] Écran `src/Compte.tsx` sur l'accueil : statistiques, « Créer un compte » (`updateUser` e-mail puis mot de passe : même `user_id`), « Se connecter » (`signInWithPassword`, les stats du joueur anonyme sont perdues), « Se déconnecter ». `oublierConnexion()` dans `supabase.ts`. Testé.
   - [x] Migration 24 (`20261212105414_supprimer_compte.sql`) : `delete_my_account` (sans paramètre) supprime la ligne `auth.users` de l'appelant, le reste part en cascade (y compris les parties dont il est l'hôte). Refusé pendant une partie en cours, ou si d'autres joueurs attendent dans un lobby qu'il a créé. Testée (9 cas).
   - [x] Bouton « Supprimer mon compte » + confirmation dans `Compte.tsx`. Testé.
+  - [x] Compte supprimé ailleurs : `connexionAnonyme()` (`supabase.ts`) vérifie avec `getUser()` que le compte existe encore, sinon crée un nouveau joueur anonyme. Réseau coupé ou serveur en panne : la session est gardée. Testé (8 cas simulés + navigateur).
 
 ## Feuille de route
 1. Carte MapLibre avec ma position

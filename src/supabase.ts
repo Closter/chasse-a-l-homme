@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, isAuthSessionMissingError } from '@supabase/supabase-js'
 import type { Database } from './database.types'
 
 // Vite remplace import.meta.env.VITE_... par les valeurs de .env.local
@@ -30,7 +30,12 @@ let connexionEnCours: Promise<string> | null = null
 // crée une session anonyme (aucune donnée demandée). La session est
 // gardée dans le navigateur : au prochain lancement, c'est le même joueur.
 export function connexionAnonyme(): Promise<string> {
-  connexionEnCours ??= seConnecter()
+  // En cas d'échec (pas de réseau…), on oublie la promesse : le prochain
+  // appel réessaiera au lieu de redonner la même erreur
+  connexionEnCours ??= seConnecter().catch((e) => {
+    connexionEnCours = null
+    throw e
+  })
   return connexionEnCours
 }
 
@@ -43,7 +48,15 @@ export function oublierConnexion() {
 async function seConnecter(): Promise<string> {
   const { data: session } = await supabase.auth.getSession()
   if (session.session) {
-    return session.session.user.id
+    // La session vient du navigateur : on demande au serveur si le compte
+    // existe encore (il a pu être supprimé depuis un autre appareil)
+    const { error } = await supabase.auth.getUser()
+    const compteDisparu =
+      error !== null && (error.code === 'user_not_found' || isAuthSessionMissingError(error))
+    // Toute autre erreur (réseau coupé, serveur en panne) : on garde la
+    // session, sinon un joueur anonyme perdrait ses statistiques
+    if (!compteDisparu) return session.session.user.id
+    await supabase.auth.signOut({ scope: 'local' }) // efface l'ancienne session
   }
   const { data, error } = await supabase.auth.signInAnonymously()
   if (error || !data.user) {
