@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import type * as maplibregl from 'maplibre-gl'
 import type { Feature, FeatureCollection, Polygon } from 'geojson'
 import { supabase, type Partie } from './supabase'
@@ -20,6 +21,8 @@ type Props = {
   estCreateur: boolean
   // Prévient la carte qu'on dessine (pour que le mode debug ignore les clics)
   onDessin: (actif: boolean) => void
+  onVoirCarte: () => void // au début du dessin
+  onVoirMenu: () => void // une fois le dessin fini
 }
 
 // Transforme les sommets du brouillon en formes à dessiner :
@@ -45,7 +48,15 @@ function formesBrouillon(points: Point[]): FeatureCollection {
 
 const VIDE: FeatureCollection = { type: 'FeatureCollection', features: [] }
 
-export function Perimetre({ partie, carte, enLobby, estCreateur, onDessin }: Props) {
+export function Perimetre({
+  partie,
+  carte,
+  enLobby,
+  estCreateur,
+  onDessin,
+  onVoirCarte,
+  onVoirMenu,
+}: Props) {
   const [perimetre, setPerimetre] = useState<Polygon | null>(null) // celui du serveur
   const [dessin, setDessin] = useState(false) // mode dessin actif ?
   const [points, setPoints] = useState<Point[]>([])
@@ -169,12 +180,14 @@ export function Perimetre({ partie, carte, enLobby, estCreateur, onDessin }: Pro
     setErreur(null)
     setDessin(true)
     onDessin(true)
+    onVoirCarte()
   }
 
   function arreter() {
     setPoints([])
     setDessin(false)
     onDessin(false)
+    onVoirMenu()
   }
 
   async function valider() {
@@ -237,35 +250,74 @@ export function Perimetre({ partie, carte, enLobby, estCreateur, onDessin }: Pro
         </button>
       )}
 
-      {dessin && (
-        <div style={{ marginTop: 4, padding: 6, border: `2px dashed ${BLEU_BROUILLON}`, borderRadius: 6 }}>
-          <div style={{ fontSize: 12 }}>
-            Touche la carte pour placer les coins du périmètre ({points.length} point
-            {points.length > 1 ? 's' : ''}, 3 minimum).
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
-            <button type="button" onClick={() => setPoints((p) => p.slice(0, -1))} disabled={points.length === 0}>
-              ↶ Annuler le point
-            </button>
-            <button type="button" onClick={() => setPoints([])} disabled={points.length === 0}>
-              Effacer
-            </button>
-            <button
-              type="button"
-              onClick={valider}
-              disabled={points.length < 3 || enCours}
-              style={{ fontWeight: 'bold' }}
-            >
-              ✓ Valider
-            </button>
-            <button type="button" onClick={arreter}>
-              Fermer
-            </button>
-          </div>
-        </div>
-      )}
+      {/* Barre de dessin, en bas de la carte. createPortal l'affiche hors du
+          menu, qui est caché à ce moment-là. */}
+      {dessin &&
+        createPortal(
+          <div style={styles.barre}>
+            <div>
+              Touche la carte pour placer les coins du périmètre ({points.length} point
+              {points.length > 1 ? 's' : ''}, 3 minimum).
+            </div>
+            {erreur && <div style={{ color: 'crimson' }}>{erreur}</div>}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button
+                type="button"
+                style={styles.bouton}
+                onClick={() => setPoints((p) => p.slice(0, -1))}
+                disabled={points.length === 0}
+              >
+                ↶ Annuler le point
+              </button>
+              <button
+                type="button"
+                style={styles.bouton}
+                onClick={() => setPoints([])}
+                disabled={points.length === 0}
+              >
+                Effacer
+              </button>
+              <button type="button" style={styles.bouton} onClick={arreter}>
+                Fermer
+              </button>
+              <button
+                type="button"
+                onClick={valider}
+                disabled={points.length < 3 || enCours}
+                style={{ ...styles.bouton, fontWeight: 'bold' }}
+              >
+                ✓ Valider
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {erreur && <div style={{ color: 'crimson', fontSize: 12 }}>{erreur}</div>}
     </div>
   )
+}
+
+const styles: Record<string, CSSProperties> = {
+  barre: {
+    position: 'fixed',
+    left: 10,
+    right: 10,
+    bottom: 30,
+    maxWidth: 420,
+    margin: '0 auto',
+    zIndex: 10,
+    padding: 12,
+    border: `2px dashed ${BLEU_BROUILLON}`,
+    borderRadius: 12,
+    background: 'white',
+    color: '#111',
+    colorScheme: 'light',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 8,
+    fontFamily: 'var(--sans)',
+    fontSize: 14,
+  },
+  bouton: { flex: '1 1 40%', fontSize: 15, padding: 8, borderRadius: 8 },
 }

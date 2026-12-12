@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 // « ?url » : Vite ne charge pas le fichier, il nous donne juste son adresse
@@ -61,6 +68,10 @@ type EtatPartie = Pick<
   | 'general_reveal_at'
   | 'test_mode'
 >
+
+// Les deux pages de l'écran, et les onglets du menu
+type Page = 'carte' | 'menu'
+type Onglet = 'partie' | 'capacites' | 'messages'
 
 // Libellés affichés pour chaque équipe
 const NOM_EQUIPE = { hunter: 'chasseur', survivor: 'survivant' } as const
@@ -128,6 +139,17 @@ export function Carte({ partie, onQuitter }: Props) {
     return () => clearInterval(minuterie)
   }, [])
 
+  // Page choisie par le joueur (null : celle par défaut), onglet du menu,
+  // et nombre de messages non lus (compté par la messagerie)
+  const [choixPage, setChoixPage] = useState<{
+    statut: EtatPartie['status'] | undefined
+    page: Page
+  } | null>(null)
+  const [onglet, setOnglet] = useState<Onglet>('partie')
+  const [nonLus, setNonLus] = useState(0)
+  // Heure (ms) de la prochaine lecture des positions en direct
+  const [prochaineLecture, setProchaineLecture] = useState<number | null>(null)
+
   // Mon identifiant, pour savoir si je suis le créateur
   useEffect(() => {
     connexionAnonyme().then(setMonId).catch(() => setMonId(null))
@@ -143,10 +165,12 @@ export function Carte({ partie, onQuitter }: Props) {
   // Vrai pendant le dessin du périmètre ou le choix d'un point :
   // le mode debug ignore alors les clics
   const dessinRef = useRef(false)
+  const [dessin, setDessin] = useState(false) // cache les boutons de la carte
   // useCallback : garde la MÊME fonction d'un affichage à l'autre. Sinon, les
   // effets qui en dépendent (ChoixPoint) seraient relancés chaque seconde.
   const signalerDessin = useCallback((actif: boolean) => {
     dessinRef.current = actif
+    setDessin(actif)
   }, [])
   const marqueurRef = useRef<maplibregl.Marker | null>(null)
   // Marqueurs des autres joueurs, rangés par identifiant de joueur
@@ -282,11 +306,13 @@ export function Carte({ partie, onQuitter }: Props) {
     const marqueurs = autresRef.current
 
     async function charger() {
+      const debut = Date.now()
       const { data, error } = await supabase.rpc('visible_positions', {
         p_game_id: partie.game_id,
       })
       const carte = carteRef.current
       if (!actif || !carte) return
+      setProchaineLecture(debut + LECTURE_AUTRES_MS) // pour le compteur affiché
       if (error) {
         setErreur(error.message)
         return
@@ -505,134 +531,90 @@ export function Carte({ partie, onQuitter }: Props) {
   const resteTour = etat?.round_ends_at ? (Date.parse(etat.round_ends_at) - maintenant) / 1000 : null
   const restePartie = etat?.ends_at ? (Date.parse(etat.ends_at) - maintenant) / 1000 : null
 
+  const enPartie = etat?.status === 'running'
+
+  // Compteur avant la prochaine actualisation des positions en direct : tous
+  // les joueurs dans le lobby, mes coéquipiers en partie (rien si je suis seul)
+  const suivis = joueurs.filter(
+    (j) => j.id !== partie.player_id && (enLobby || (enPartie && j.team === monEquipe)),
+  )
+  const resteLecture =
+    suivis.length > 0 && prochaineLecture !== null
+      ? Math.min(
+          LECTURE_AUTRES_MS / 1000,
+          Math.max(0, Math.floor((prochaineLecture - maintenant) / 1000)),
+        )
+      : null
+
+  // Page affichée. Le choix du joueur ne vaut que pour l'étape où il l'a
+  // fait : au lancement ou à la fin de la partie, on revient à la page par
+  // défaut (le menu dans le lobby, la carte ensuite).
+  const statut = etat?.status
+  const page =
+    choixPage && choixPage.statut === statut ? choixPage.page : enLobby ? 'menu' : 'carte'
+  const auMenu = page === 'menu'
+  // L'onglet des capacités n'existe que pendant la partie
+  const ongletAffiche: Onglet = onglet === 'capacites' && !enPartie ? 'partie' : onglet
+  const voirCarte = () => setChoixPage({ statut, page: 'carte' })
+  const voirMenu = () => setChoixPage({ statut, page: 'menu' })
+
+  // Style d'un panneau d'onglet. « display: none » cache sans détruire : la
+  // messagerie continue de relever les messages pendant qu'on est sur la carte.
+  const panneau = (nom: Onglet): CSSProperties => ({
+    ...styles.panneau,
+    display: ongletAffiche === nom ? 'flex' : 'none',
+  })
+
   return (
     <>
-      {/* La carte occupe tout l'écran */}
+      {/* La carte occupe tout l'écran, et reste active sous le menu */}
       <div ref={conteneurRef} style={{ position: 'absolute', inset: 0 }} />
 
-      {/* Petit panneau d'informations par-dessus la carte */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 10,
-          left: 10,
-          maxWidth: 'calc(100% - 80px)', // laisse la place aux boutons + / − à droite
-          padding: '8px 12px',
-          background: 'rgba(255, 255, 255, 0.9)',
-          color: '#111',
-          borderRadius: 8,
-          fontFamily: 'var(--mono)',
-          fontSize: 14,
-          textAlign: 'left',
-          boxShadow: '0 2px 6px rgba(0, 0, 0, 0.3)',
-        }}
-      >
-        <div>
-          Partie <strong style={{ fontSize: 18, letterSpacing: 2 }}>{partie.code}</strong>
-        </div>
-
-        {/* Mon équipe, en gros, une fois la partie lancée */}
-        {monEquipe && (
-          <div
-            style={{
-              margin: '4px 0',
-              padding: '2px 6px',
-              borderRadius: 4,
-              color: 'white',
-              fontWeight: 'bold',
-              background: monEquipe === 'hunter' ? '#c62828' : '#2e7d32',
-            }}
-          >
-            Tu es {NOM_EQUIPE[monEquipe].toUpperCase()} ·{' '}
-            {mesPoints} pts
+      <div style={styles.calque}>
+        {/* ---------- Barre du haut, commune à la carte et au menu ---------- */}
+        {enPartie && (
+          <div style={styles.barre}>
+            <div
+              style={{
+                ...styles.case,
+                color: 'white',
+                background: monEquipe === 'hunter' ? '#c62828' : '#2e7d32',
+              }}
+            >
+              <span style={styles.legende}>Mes points</span>
+              <strong style={styles.valeur}>{mesPoints}</strong>
+            </div>
+            <div style={styles.case}>
+              <span style={styles.legende}>Fin du tour {etat.current_round}</span>
+              <strong style={styles.valeur}>
+                {resteTour !== null ? formatDuree(resteTour) : '…'}
+              </strong>
+            </div>
+            <div style={styles.case}>
+              <span style={styles.legende}>Fin de partie</span>
+              <strong style={styles.valeur}>
+                {restePartie !== null ? formatDuree(restePartie) : '…'}
+              </strong>
+            </div>
+          </div>
+        )}
+        {enLobby && (
+          <div style={styles.barre}>
+            <div style={styles.case}>
+              <span style={styles.legende}>Code de la partie</span>
+              <strong style={{ ...styles.valeur, letterSpacing: 2 }}>{partie.code}</strong>
+            </div>
+            <div style={styles.case}>
+              <span style={styles.legende}>Joueurs</span>
+              <strong style={styles.valeur}>{joueurs.length}</strong>
+            </div>
           </div>
         )}
 
-        {/* Liste des joueurs ; « (toi) » à côté de son propre pseudo.
-            Dans le lobby, le créateur a une case « chasseur » par joueur. */}
-        <ul style={{ margin: '4px 0', paddingLeft: 18 }}>
-          {joueurs.map((j) => (
-            <li key={j.id}>
-              {enLobby && jeSuisCreateur && (
-                <label style={{ marginRight: 4 }}>
-                  <input
-                    type="checkbox"
-                    checked={choix.has(j.id)}
-                    onChange={() => basculerChoix(j.id)}
-                  />
-                  chasseur
-                </label>
-              )}
-              {j.name}
-              {j.id === partie.player_id && ' (toi)'}
-              {j.team && ` · ${NOM_EQUIPE[j.team]}`}
-              {/* Points : les miens et ceux de mes coéquipiers seulement */}
-              {!enLobby && j.points !== null && ` · ${j.points} pts`}
-            </li>
-          ))}
-        </ul>
-
-        {/* Réglages du lobby : résumé pour tous, bouton ⚙ pour le créateur */}
-        {enLobby && etat && (
-          <Reglages
-            partie={partie}
-            valeurs={etat}
-            estCreateur={jeSuisCreateur}
-            onEnregistre={() => setRechargementEtat((n) => n + 1)}
-          />
-        )}
-
-        {/* Mode test : case du créateur dans le lobby, puis panneau admin */}
-        {etat && (
-          <ModeTest
-            partie={partie}
-            joueurs={joueurs}
-            statut={etat.status}
-            modeTest={etat.test_mode}
-            estCreateur={jeSuisCreateur}
-            onModifie={() => setRechargementEtat((n) => n + 1)}
-          />
-        )}
-
-        {/* Périmètre : dessiné par le créateur dans le lobby, visible par tous */}
-        <Perimetre
-          partie={partie}
-          carte={carteChargee}
-          enLobby={enLobby}
-          estCreateur={jeSuisCreateur}
-          onDessin={signalerDessin}
-        />
-
-        {/* Lancement : bouton pour le créateur, message d'attente pour les autres */}
-        {enLobby && jeSuisCreateur && (
-          <button
-            type="button"
-            onClick={lancer}
-            disabled={!lancementPossible || lancement}
-            style={{ margin: '4px 0', fontWeight: 'bold' }}
-          >
-            Lancer la partie{' '}
-            {choix.size > 0
-              ? `(${choix.size} chasseur${choix.size > 1 ? 's' : ''} choisi${choix.size > 1 ? 's' : ''})`
-              : `(tirage au sort : ${etat?.hunter_count ?? 1} chasseur)`}
-          </button>
-        )}
-        {enLobby && !jeSuisCreateur && (
-          <div style={{ fontStyle: 'italic' }}>En attente du lancement par le créateur…</div>
-        )}
-        {etat?.status === 'running' && (
-          <div>
-            Tour {etat.current_round} · révélation dans{' '}
-            <strong>{resteTour !== null ? formatDuree(resteTour) : '…'}</strong>
-            {restePartie !== null && (
-              <div style={{ fontSize: 12, opacity: 0.7 }}>Fin de partie dans {formatDuree(restePartie)}</div>
-            )}
-          </div>
-        )}
-        {/* Alerte et compte à rebours de la révélation générale */}
+        {/* Urgent, donc visible sur les deux pages, seulement quand il le faut */}
         <AlerteRevelation
           partie={partie}
-          statut={etat?.status}
+          statut={statut}
           monEquipe={monEquipe}
           heureConnue={heureGenerale}
           maintenant={maintenant}
@@ -640,65 +622,412 @@ export function Carte({ partie, onQuitter }: Props) {
         {/* Fin de partie : vainqueur, classement, messages infiltrés */}
         <FinDePartie
           partie={partie}
-          statut={etat?.status}
+          statut={statut}
           gagnant={etat?.winner}
           onQuitter={onQuitter}
         />
 
-        {erreur && <div style={{ color: 'crimson' }}>{erreur}</div>}
-        {position ? (
-          <div>
-            {modeDebug ? '🛠 debug' : `± ${Math.round(position.precision)} m`} · {position.heure}
+        {/* Sur la carte : secondes avant l'actualisation des points bleus */}
+        {!auMenu && resteLecture !== null && (
+          <div style={styles.compteur}>
+            <span style={styles.pointBleu} />
+            {enLobby ? 'Joueurs' : 'Coéquipiers'} : <strong>{resteLecture} s</strong>
           </div>
-        ) : (
-          !erreur && <div>{modeDebug ? 'Clique sur la carte pour te placer' : 'En attente du GPS…'}</div>
-        )}
-        <div style={{ fontSize: 12, opacity: 0.7 }}>{envoi}</div>
-
-        {/* Zones : disques jaunes sur la carte, chrono de capture du survivant */}
-        <Zones partie={partie} carte={carteChargee} statut={etat?.status} monEquipe={monEquipe} />
-
-        {/* Capacités : bouton ⚡, fenêtre d'activation, rappel des effets actifs */}
-        <Capacites
-          partie={partie}
-          carte={carteChargee}
-          maPosition={position && { lat: position.latitude, lng: position.longitude }}
-          joueurs={joueurs}
-          statut={etat?.status}
-          monEquipe={monEquipe}
-          mesPoints={mesPoints}
-          tour={etat?.current_round}
-          onUtilisee={() => setRechargementEtat((n) => n + 1)}
-          onDessin={signalerDessin}
-        />
-
-        {/* Capture : bouton du chasseur, alerte du survivant */}
-        <Capture partie={partie} joueurs={joueurs} monEquipe={monEquipe} statut={etat?.status} />
-
-        {/* Interrupteur du mode debug : seulement en développement
-            (import.meta.env.DEV vaut true avec « npm run dev », false dans
-            la version publiée, pour qu'un joueur ne puisse pas tricher) */}
-        {import.meta.env.DEV && (
-          <label style={{ display: 'block', marginTop: 4, fontSize: 12 }}>
-            <input
-              type="checkbox"
-              checked={modeDebug}
-              onChange={(e) => basculerDebug(e.target.checked)}
-            />{' '}
-            Mode debug (clic = déplacement)
-          </label>
         )}
 
-        <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-          <button type="button" onClick={recentrer} disabled={!position}>
-            Me recentrer
-          </button>
-          <Messagerie partie={partie} joueurs={joueurs} monEquipe={monEquipe} statut={etat?.status} />
-          <button type="button" onClick={onQuitter}>
-            Quitter
+        {/* ---------- Le menu : tout le reste ---------- */}
+        <div style={{ ...styles.menu, display: auMenu ? 'flex' : 'none' }}>
+          {/* Chasseur : bouton « J'ai attrapé… », visible dans tous les onglets.
+              Survivant : l'alerte de capture s'affiche aussi sur la carte. */}
+          <Capture partie={partie} joueurs={joueurs} monEquipe={monEquipe} statut={statut} />
+
+          <div style={styles.onglets}>
+            <BoutonOnglet actif={ongletAffiche === 'partie'} onClick={() => setOnglet('partie')}>
+              👥 Partie
+            </BoutonOnglet>
+            {enPartie && (
+              <BoutonOnglet
+                actif={ongletAffiche === 'capacites'}
+                onClick={() => setOnglet('capacites')}
+              >
+                ⚡ Capacités
+              </BoutonOnglet>
+            )}
+            <BoutonOnglet
+              actif={ongletAffiche === 'messages'}
+              onClick={() => setOnglet('messages')}
+            >
+              ✉ Messages
+              {nonLus > 0 && <span style={styles.badge}>{nonLus}</span>}
+            </BoutonOnglet>
+          </div>
+
+          {/* ----- Onglet Partie ----- */}
+          <div style={panneau('partie')}>
+            {monEquipe && (
+              <div
+                style={{
+                  ...styles.equipe,
+                  background: monEquipe === 'hunter' ? '#c62828' : '#2e7d32',
+                }}
+              >
+                Tu es {NOM_EQUIPE[monEquipe].toUpperCase()}
+              </div>
+            )}
+
+            {/* Zones : disques jaunes sur la carte, chrono de capture du survivant */}
+            <Zones partie={partie} carte={carteChargee} statut={statut} monEquipe={monEquipe} />
+
+            {/* Liste des joueurs ; « (toi) » à côté de son propre pseudo.
+                Dans le lobby, le créateur a une case « chasseur » par joueur. */}
+            <strong>Joueurs</strong>
+            <ul style={{ margin: 0, paddingLeft: 22 }}>
+              {joueurs.map((j) => (
+                <li key={j.id} style={{ padding: '3px 0' }}>
+                  {enLobby && jeSuisCreateur && (
+                    <label style={{ marginRight: 6 }}>
+                      <input
+                        type="checkbox"
+                        checked={choix.has(j.id)}
+                        onChange={() => basculerChoix(j.id)}
+                      />
+                      chasseur
+                    </label>
+                  )}
+                  {j.name}
+                  {j.id === partie.player_id && ' (toi)'}
+                  {j.team && ` · ${NOM_EQUIPE[j.team]}`}
+                  {/* Points : les miens et ceux de mes coéquipiers seulement */}
+                  {!enLobby && j.points !== null && ` · ${j.points} pts`}
+                </li>
+              ))}
+            </ul>
+
+            {/* Réglages du lobby : résumé pour tous, bouton ⚙ pour le créateur */}
+            {enLobby && etat && (
+              <Reglages
+                partie={partie}
+                valeurs={etat}
+                estCreateur={jeSuisCreateur}
+                onEnregistre={() => setRechargementEtat((n) => n + 1)}
+              />
+            )}
+
+            {/* Mode test : case du créateur dans le lobby, puis panneau admin */}
+            {etat && (
+              <ModeTest
+                partie={partie}
+                joueurs={joueurs}
+                statut={etat.status}
+                modeTest={etat.test_mode}
+                estCreateur={jeSuisCreateur}
+                onModifie={() => setRechargementEtat((n) => n + 1)}
+              />
+            )}
+
+            {/* Périmètre : dessiné par le créateur dans le lobby, visible par tous */}
+            <Perimetre
+              partie={partie}
+              carte={carteChargee}
+              enLobby={enLobby}
+              estCreateur={jeSuisCreateur}
+              onDessin={signalerDessin}
+              onVoirCarte={voirCarte}
+              onVoirMenu={voirMenu}
+            />
+
+            {/* Lancement : bouton pour le créateur, message d'attente pour les autres */}
+            {enLobby && jeSuisCreateur && (
+              <button
+                type="button"
+                onClick={lancer}
+                disabled={!lancementPossible || lancement}
+                style={styles.lancer}
+              >
+                Lancer la partie{' '}
+                {choix.size > 0
+                  ? `(${choix.size} chasseur${choix.size > 1 ? 's' : ''} choisi${choix.size > 1 ? 's' : ''})`
+                  : `(tirage au sort : ${etat?.hunter_count ?? 1} chasseur)`}
+              </button>
+            )}
+            {enLobby && !jeSuisCreateur && (
+              <div style={{ fontStyle: 'italic' }}>En attente du lancement par le créateur…</div>
+            )}
+
+            {erreur && <div style={{ color: 'crimson' }}>{erreur}</div>}
+            <div style={{ fontSize: 13, opacity: 0.8 }}>
+              {position ? (
+                <div>
+                  📍 {modeDebug ? '🛠 debug' : `± ${Math.round(position.precision)} m`} ·{' '}
+                  {position.heure}
+                </div>
+              ) : (
+                !erreur && (
+                  <div>
+                    {modeDebug ? 'Clique sur la carte pour te placer' : 'En attente du GPS…'}
+                  </div>
+                )
+              )}
+              <div>{envoi}</div>
+              {!enLobby && <div>Partie {partie.code}</div>}
+            </div>
+
+            {/* Interrupteur du mode debug : seulement en développement
+                (import.meta.env.DEV vaut true avec « npm run dev », false dans
+                la version publiée, pour qu'un joueur ne puisse pas tricher) */}
+            {import.meta.env.DEV && (
+              <label style={{ fontSize: 13 }}>
+                <input
+                  type="checkbox"
+                  checked={modeDebug}
+                  onChange={(e) => basculerDebug(e.target.checked)}
+                />{' '}
+                Mode debug (clic = déplacement)
+              </label>
+            )}
+
+            <button type="button" onClick={onQuitter} style={{ alignSelf: 'flex-start' }}>
+              Quitter la partie
+            </button>
+          </div>
+
+          {/* ----- Onglet Capacités ----- */}
+          <div style={panneau('capacites')}>
+            <Capacites
+              partie={partie}
+              carte={carteChargee}
+              maPosition={position && { lat: position.latitude, lng: position.longitude }}
+              joueurs={joueurs}
+              statut={statut}
+              monEquipe={monEquipe}
+              mesPoints={mesPoints}
+              tour={etat?.current_round}
+              affichee={auMenu && ongletAffiche === 'capacites'}
+              onUtilisee={() => setRechargementEtat((n) => n + 1)}
+              onDessin={signalerDessin}
+              onVoirCarte={voirCarte}
+            />
+          </div>
+
+          {/* ----- Onglet Messages ----- */}
+          <div style={{ ...panneau('messages'), padding: 0 }}>
+            <Messagerie
+              partie={partie}
+              joueurs={joueurs}
+              monEquipe={monEquipe}
+              statut={statut}
+              affichee={auMenu && ongletAffiche === 'messages'}
+              onNonLus={setNonLus}
+            />
+          </div>
+
+          <button type="button" onClick={voirCarte} style={styles.retourCarte}>
+            🗺 Voir la carte
           </button>
         </div>
+
+        {/* ---------- Boutons de la carte (cachés pendant un dessin) ---------- */}
+        {!auMenu && !dessin && (
+          <div style={styles.boutonsCarte}>
+            <button
+              type="button"
+              aria-label="Me recentrer"
+              title="Me recentrer"
+              onClick={recentrer}
+              disabled={!position}
+              style={styles.rond}
+            >
+              ⌖
+            </button>
+            <div style={{ display: 'flex', gap: 10 }}>
+              {/* L'icône n'apparaît que s'il y a un message non lu */}
+              {nonLus > 0 && (
+                <button
+                  type="button"
+                  aria-label={`Messages non lus : ${nonLus}`}
+                  onClick={() => {
+                    setOnglet('messages')
+                    voirMenu()
+                  }}
+                  style={{ ...styles.rond, position: 'relative' }}
+                >
+                  ✉<span style={styles.badgeRond}>{nonLus}</span>
+                </button>
+              )}
+              {/* ⚠ : un problème (GPS, réseau…) est expliqué dans le menu */}
+              <button type="button" onClick={voirMenu} style={styles.boutonMenu}>
+                ☰ Menu{erreur && ' ⚠'}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </>
   )
+}
+
+// Un onglet du menu (souligné quand il est actif)
+function BoutonOnglet({
+  actif,
+  onClick,
+  children,
+}: {
+  actif: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={actif}
+      onClick={onClick}
+      style={{
+        ...styles.onglet,
+        fontWeight: actif ? 'bold' : 'normal',
+        borderBottom: `3px solid ${actif ? '#1e66f5' : 'transparent'}`,
+      }}
+    >
+      {children}
+    </button>
+  )
+}
+
+const OMBRE = '0 2px 6px rgba(0, 0, 0, 0.3)'
+
+const styles: Record<string, CSSProperties> = {
+  // Calque transparent au-dessus de la carte. « pointerEvents: none » laisse
+  // passer les doigts jusqu'à la carte ; chaque bouton les réactive pour lui.
+  calque: {
+    position: 'absolute',
+    inset: 0,
+    zIndex: 5,
+    display: 'flex',
+    flexDirection: 'column',
+    pointerEvents: 'none',
+    color: '#111',
+    colorScheme: 'light',
+    fontFamily: 'var(--sans)',
+    textAlign: 'left',
+  },
+  barre: { display: 'flex', gap: 6, padding: 8 },
+  case: {
+    flex: 1,
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    padding: '4px 6px',
+    borderRadius: 8,
+    background: 'rgba(255, 255, 255, 0.95)',
+    boxShadow: OMBRE,
+    lineHeight: 1.25,
+  },
+  legende: { fontSize: 11, whiteSpace: 'nowrap' },
+  // tabular-nums : tous les chiffres ont la même largeur, le chrono ne bouge pas
+  valeur: { fontSize: 20, fontVariantNumeric: 'tabular-nums' },
+  compteur: {
+    alignSelf: 'flex-start',
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+    marginLeft: 8,
+    padding: '2px 10px',
+    borderRadius: 14,
+    background: 'rgba(255, 255, 255, 0.95)',
+    boxShadow: OMBRE,
+    fontSize: 13,
+    fontVariantNumeric: 'tabular-nums',
+  },
+  pointBleu: { width: 10, height: 10, borderRadius: '50%', background: BLEU_COEQUIPIER },
+  menu: {
+    flex: 1,
+    minHeight: 0, // autorise les panneaux à défiler au lieu de déborder
+    flexDirection: 'column',
+    background: 'white',
+    pointerEvents: 'auto',
+  },
+  onglets: { display: 'flex', borderBottom: '1px solid #ddd' },
+  onglet: {
+    flex: 1,
+    padding: '12px 4px',
+    fontSize: 15,
+    color: '#111',
+    background: 'none',
+    border: 'none',
+    whiteSpace: 'nowrap',
+  },
+  panneau: {
+    flex: 1,
+    minHeight: 0,
+    overflowY: 'auto',
+    flexDirection: 'column',
+    gap: 10,
+    padding: 12,
+    fontSize: 16,
+  },
+  equipe: { padding: '4px 8px', borderRadius: 6, color: 'white', fontWeight: 'bold' },
+  lancer: { fontSize: 16, fontWeight: 'bold', padding: 10, borderRadius: 8 },
+  retourCarte: {
+    margin: 8,
+    padding: 12,
+    fontSize: 17,
+    fontWeight: 'bold',
+    color: 'white',
+    background: '#1e66f5',
+    border: 'none',
+    borderRadius: 10,
+  },
+  // Au-dessus des mentions « OpenStreetMap » (obligatoires) du bas de la carte
+  boutonsCarte: {
+    marginTop: 'auto',
+    padding: '0 10px 64px',
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+  },
+  rond: {
+    width: 52,
+    height: 52,
+    padding: 0,
+    fontSize: 24,
+    color: '#111',
+    background: 'white',
+    border: 'none',
+    borderRadius: '50%',
+    boxShadow: OMBRE,
+    pointerEvents: 'auto',
+  },
+  boutonMenu: {
+    height: 52,
+    padding: '0 20px',
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: 'white',
+    background: '#1e66f5',
+    border: 'none',
+    borderRadius: 26,
+    boxShadow: OMBRE,
+    pointerEvents: 'auto',
+  },
+  badge: {
+    marginLeft: 6,
+    padding: '0 6px',
+    fontSize: 12,
+    color: 'white',
+    background: '#d32f2f',
+    borderRadius: 10,
+  },
+  badgeRond: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 22,
+    boxSizing: 'border-box',
+    padding: '0 5px',
+    fontSize: 13,
+    lineHeight: '22px',
+    fontWeight: 'bold',
+    color: 'white',
+    background: '#d32f2f',
+    borderRadius: 11,
+  },
 }

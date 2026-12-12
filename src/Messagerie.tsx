@@ -15,6 +15,8 @@ type Props = {
   joueurs: Joueur[]
   monEquipe: Equipe | null
   statut: Statut | undefined
+  affichee: boolean // l'onglet Messages est-il à l'écran ?
+  onNonLus: (nombre: number) => void // pour l'icône de la carte
 }
 
 // « Vu jusqu'à quand » pour chaque correspondant, mémorisé dans le
@@ -29,9 +31,10 @@ function lireVus(cle: string): Vus {
   }
 }
 
-export function Messagerie({ partie, joueurs, monEquipe, statut }: Props) {
+// Contenu de l'onglet Messages. Il reste actif même caché : il relève les
+// messages pour l'icône de la carte.
+export function Messagerie({ partie, joueurs, monEquipe, statut, affichee, onNonLus }: Props) {
   const cleVus = `messages-vus-${partie.game_id}`
-  const [ouvert, setOuvert] = useState(false)
   const [avec, setAvec] = useState<string | null>(null) // correspondant affiché
   const [messages, setMessages] = useState<Message[]>([])
   const [texte, setTexte] = useState('')
@@ -42,16 +45,30 @@ export function Messagerie({ partie, joueurs, monEquipe, statut }: Props) {
   const filRef = useRef<HTMLDivElement>(null) // la zone des bulles (pour défiler en bas)
   const visible = usePageVisible()
 
-  // Lecture de mes messages toutes les 5 s (même fenêtre fermée, pour le badge),
-  // en pause quand l'écran est éteint ; relue dès qu'il se rallume
+  // Lecture de mes messages toutes les 5 s (même onglet caché, pour l'icône),
+  // en pause quand l'écran est éteint ; relue dès qu'il se rallume, ou quand
+  // on ouvre l'onglet ou une conversation
   useEffect(() => {
     if (!visible) return
     let actif = true
     async function charger() {
       const { data, error } = await supabase.rpc('my_messages', { p_game_id: partie.game_id })
       if (!actif) return
-      if (error) setErreur(error.message)
-      else setMessages(data)
+      if (error) {
+        setErreur(error.message)
+        return
+      }
+      setMessages(data)
+      // Conversation à l'écran : tout ce qu'elle contient est « vu ». On prend
+      // la plus grande des deux heures (téléphone / dernier message du serveur) :
+      // si l'horloge du téléphone retarde, le badge ne reste pas bloqué.
+      if (affichee && avec) {
+        const dernierRecu = Math.max(
+          0,
+          ...data.filter((m) => m.partner_id === avec).map((m) => Date.parse(m.created_at)),
+        )
+        setVus((avant) => ({ ...avant, [avec]: Math.max(Date.now(), dernierRecu) }))
+      }
     }
     charger()
     const minuterie = setInterval(charger, LECTURE_MESSAGES_MS)
@@ -59,59 +76,35 @@ export function Messagerie({ partie, joueurs, monEquipe, statut }: Props) {
       actif = false
       clearInterval(minuterie)
     }
-  }, [partie.game_id, rechargement, visible])
+  }, [partie.game_id, rechargement, visible, affichee, avec])
 
-  // Marque la conversation avec ce correspondant comme « vue ».
-  // Appelé quand on ouvre ou quitte une conversation. On prend la plus
-  // grande des deux heures (téléphone / dernier message du serveur) : si
-  // l'horloge du téléphone retarde, le badge ne reste pas bloqué.
-  function marquerVu(idCorrespondant: string) {
-    const dernierRecu = Math.max(
-      0,
-      ...messages
-        .filter((m) => m.partner_id === idCorrespondant)
-        .map((m) => Date.parse(m.created_at)),
-    )
-    const apres = { ...vus, [idCorrespondant]: Math.max(Date.now(), dernierRecu) }
-    setVus(apres)
+  // « Vu jusqu'à quand » : gardé dans le navigateur
+  useEffect(() => {
     try {
-      localStorage.setItem(cleVus, JSON.stringify(apres))
+      localStorage.setItem(cleVus, JSON.stringify(vus))
     } catch {
       // pas grave : le badge reviendra au rechargement
     }
-  }
-
-  function ouvrirConversation(idCorrespondant: string) {
-    marquerVu(idCorrespondant)
-    setAvec(idCorrespondant)
-  }
-  function quitterConversation() {
-    if (avec) marquerVu(avec)
-    setAvec(null)
-  }
-  function fermer() {
-    if (avec) marquerVu(avec)
-    setAvec(null)
-    setOuvert(false)
-  }
+  }, [cleVus, vus])
 
   // Défiler tout en bas quand la conversation change
   useEffect(() => {
     const fil = filRef.current
     if (fil) fil.scrollTop = fil.scrollHeight
-  }, [avec, messages])
+  }, [affichee, avec, messages])
 
   // Un message reçu est « non lu » s'il est plus récent que la dernière
   // visite de la conversation, et que cette conversation n'est pas ouverte
   function estNonLu(m: Message): boolean {
     if (m.sent) return false
-    if (ouvert && avec === m.partner_id) return false
+    if (affichee && avec === m.partner_id) return false
     return Date.parse(m.created_at) > (vus[m.partner_id] ?? 0)
   }
   function nonLus(idCorrespondant: string): number {
     return messages.filter((m) => m.partner_id === idCorrespondant && estNonLu(m)).length
   }
   const totalNonLus = messages.filter(estNonLu).length
+  useEffect(() => onNonLus(totalNonLus), [onNonLus, totalNonLus])
 
   // À qui ai-je le droit d'écrire ? (même règle que le serveur)
   const correspondants = joueurs.filter(
@@ -136,35 +129,19 @@ export function Messagerie({ partie, joueurs, monEquipe, statut }: Props) {
     setRechargement((n) => n + 1) // afficher tout de suite mon message
   }
 
-  // ----------------------- Fenêtre fermée : le bouton -----------------------
-  if (!ouvert) {
-    return (
-      <button type="button" onClick={() => setOuvert(true)} style={{ position: 'relative' }}>
-        ✉ Messages
-        {totalNonLus > 0 && <span style={styles.badge}>{totalNonLus}</span>}
-      </button>
-    )
-  }
-
   const nomAvec = joueurs.find((j) => j.id === avec)?.name ?? '…'
   const conversation = messages.filter((m) => m.partner_id === avec)
 
-  // ----------------------- Fenêtre ouverte -----------------------
   return (
     <div style={styles.fenetre}>
-      <div style={styles.entete}>
-        {avec ? (
-          <button type="button" onClick={quitterConversation}>
+      {avec && (
+        <div style={styles.entete}>
+          <button type="button" onClick={() => setAvec(null)}>
             ← Retour
           </button>
-        ) : (
-          <span />
-        )}
-        <strong>{avec ? nomAvec : 'Messages'}</strong>
-        <button type="button" onClick={fermer}>
-          ✕
-        </button>
-      </div>
+          <strong>{nomAvec}</strong>
+        </div>
+      )}
 
       {!avec ? (
         // Liste des correspondants
@@ -177,7 +154,7 @@ export function Messagerie({ partie, joueurs, monEquipe, statut }: Props) {
             </p>
           )}
           {correspondants.map((j) => (
-            <button key={j.id} type="button" style={styles.ligne} onClick={() => ouvrirConversation(j.id)}>
+            <button key={j.id} type="button" style={styles.ligne} onClick={() => setAvec(j.id)}>
               {j.name}
               {nonLus(j.id) > 0 && <span style={styles.badge}>{nonLus(j.id)}</span>}
             </button>
@@ -231,20 +208,14 @@ const styles: Record<string, CSSProperties> = {
     fontSize: 12,
   },
   fenetre: {
-    position: 'fixed',
-    inset: 0,
-    maxWidth: 480,
-    margin: '0 auto',
-    background: 'white',
-    color: '#111',
+    flex: 1,
+    minHeight: 0, // les bulles défilent, le champ de saisie reste en bas
     display: 'flex',
     flexDirection: 'column',
-    zIndex: 10,
-    fontFamily: 'var(--sans)',
   },
   entete: {
     display: 'flex',
-    justifyContent: 'space-between',
+    gap: 12,
     alignItems: 'center',
     padding: 8,
     borderBottom: '1px solid #ddd',

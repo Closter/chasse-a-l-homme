@@ -70,9 +70,9 @@ export function AlerteRevelation({ partie, statut, monEquipe, heureConnue, maint
 }
 
 const styles: Record<string, CSSProperties> = {
-  // Bandeau dans le panneau : il ne cache ni la carte ni le bouton ⚡
+  // Bandeau sous la barre du haut, sur la carte comme dans le menu
   alerte: {
-    margin: '6px 0',
+    margin: '0 8px 8px',
     padding: 8,
     borderRadius: 8,
     color: 'white',

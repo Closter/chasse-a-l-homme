@@ -57,6 +57,11 @@
   overflow-y: auto; /* l'écran d'accueil peut défiler sur petit écran */
 }
 
+/* Boutons + / − de la carte : sous la barre des points et du temps */
+.maplibregl-map .maplibregl-ctrl-top-right {
+  top: 64px;
+}
+
 body {
   margin: 0;
 }

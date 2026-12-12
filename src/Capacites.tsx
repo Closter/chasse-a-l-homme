@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import type * as maplibregl from 'maplibre-gl'
 import { supabase, type Partie } from './supabase'
 import type { Database, Tables } from './database.types'
@@ -83,8 +84,10 @@ type Props = {
   monEquipe: Equipe | null
   mesPoints: number
   tour: number | undefined
+  affichee: boolean // l'onglet Capacités est-il à l'écran ?
   onUtilisee: () => void // pour que la carte relise mes points tout de suite
   onDessin: (actif: boolean) => void // vrai pendant le choix d'un point
+  onVoirCarte: () => void // pour aller choisir un point
 }
 
 export function Capacites({
@@ -96,11 +99,12 @@ export function Capacites({
   monEquipe,
   mesPoints,
   tour,
+  affichee,
   onUtilisee,
   onDessin,
+  onVoirCarte,
 }: Props) {
   const [capacites, setCapacites] = useState<Capacite[]>([])
-  const [ouvert, setOuvert] = useState(false)
   // Choix d'un point en cours : on retient pour quelle équipe, afin que le
   // choix s'arrête tout seul si je suis attrapé entre-temps
   const [choixPour, setChoixPour] = useState<Equipe | null>(null)
@@ -112,11 +116,11 @@ export function Capacites({
   const visible = usePageVisible()
   const enPartie = statut === 'running'
 
-  // Pas de lecture répétée ici (batterie !) : la liste ne change que si le
-  // tour ou mon équipe change, ou quand j'utilise une capacité. On la relit
-  // aussi à l'ouverture de la fenêtre et quand l'écran se rallume.
+  // Pas de lecture répétée ici (batterie !) : la liste n'est lue que si
+  // l'onglet est affiché, à son ouverture, quand le tour ou mon équipe
+  // change, quand j'utilise une capacité ou quand l'écran se rallume.
   useEffect(() => {
-    if (!enPartie || !visible) return
+    if (!enPartie || !visible || !affichee) return
     let actif = true
     async function charger() {
       const { data, error } = await supabase.rpc('my_abilities', { p_game_id: partie.game_id })
@@ -128,16 +132,9 @@ export function Capacites({
     return () => {
       actif = false
     }
-  }, [partie.game_id, enPartie, visible, tour, monEquipe, rechargement])
+  }, [partie.game_id, enPartie, visible, affichee, tour, monEquipe, rechargement])
 
-  function ouvrir() {
-    setErreur(null)
-    setEnvoye(null)
-    setOuvert(true)
-    setRechargement((n) => n + 1)
-  }
-
-  // Fausse position : fermer la fenêtre, cadrer la carte sur le cercle,
+  // Fausse position : passer sur la carte, la cadrer sur le cercle,
   // puis laisser le joueur toucher un point
   function commencerChoix() {
     if (!carte || !maPosition) return
@@ -151,14 +148,16 @@ export function Capacites({
       { padding: 40 },
     )
     setErreur(null)
-    setOuvert(false)
+    setEnvoye(null)
     setChoixPour(monEquipe)
+    onVoirCarte()
   }
 
   // « point » n'est fourni que pour la fausse position
   async function utiliser(capacite: NomCapacite, point?: PointCarte) {
     setEnCours(true)
     setErreur(null)
+    setEnvoye(null)
     const { error } = await supabase.rpc('use_ability', {
       p_game_id: partie.game_id,
       p_ability: capacite,
@@ -170,7 +169,7 @@ export function Capacites({
     onUtilisee()
     if (error) setErreur(error.message) // message en français du serveur
     else {
-      setOuvert(false)
+      setEnvoye(`✓ ${TEXTES[capacite]?.titre ?? capacite} : c'est activé.`)
       setChoixPour(null)
     }
   }
@@ -205,108 +204,99 @@ export function Capacites({
   const adversaires = joueurs.filter((j) => j.team && j.team !== monEquipe)
 
   return (
-    <div style={{ marginTop: 4 }}>
-      <button type="button" onClick={ouvrir} style={{ fontWeight: 'bold' }}>
-        ⚡ Capacités
-      </button>
-
-      {/* Rappel des capacités actives, même fenêtre fermée */}
+    <>
+      {/* Rappel des capacités actives */}
       {actives.map((c) => (
-        <div key={c.ability} style={{ fontSize: 12, marginTop: 2, color: '#6a1b9a' }}>
+        <div key={c.ability} style={{ fontSize: 14, color: '#6a1b9a' }}>
           {TEXTES[c.ability]?.titre ?? c.ability} :{' '}
           {RAPPELS[c.ability] ??
             `active (${c.active_rounds} révélation${c.active_rounds > 1 ? 's' : ''})`}
         </div>
       ))}
+      {envoye && <div style={{ color: '#1b5e20' }}>{envoye}</div>}
+      {erreur && <div style={{ color: 'crimson' }}>{erreur}</div>}
 
-      {choixPour === monEquipe && carte && maPosition && fausse && (
-        <ChoixPoint
-          carte={carte}
-          centre={maPosition}
-          rayonM={RAYON_FAUSSE_POSITION_M}
-          cout={fausse.cost}
-          avertissement={avertir('fake_position', actives)}
-          erreur={erreur}
-          enCours={enCours}
-          onDessin={onDessin}
-          onValider={(point) => utiliser('fake_position', point)}
-          onAnnuler={() => setChoixPour(null)}
-        />
-      )}
-
-      {ouvert && (
-        <div style={styles.voile}>
-          <div style={styles.boite}>
-            <strong>⚡ Capacités · tu as {mesPoints} pts</strong>
-
-            {capacites.map((c) => {
-              const texte = TEXTES[c.ability]
-              const manque = c.cost - mesPoints
-              // Le serveur revérifie tout : griser le bouton n'est qu'une aide
-              const choisirPoint = c.ability === 'fake_position'
-              const sansGps = choisirPoint && (!carte || !maPosition)
-              const ecrire = c.ability === 'infiltrated_message'
-              const tropPeu = ecrire && adversaires.length < 2
-              const bloquee = c.recharge_rounds > 0 || manque > 0 || sansGps || tropPeu
-              const avertissement = bloquee ? null : avertir(c.ability, actives)
-              return (
-                <div key={c.ability} style={styles.carte}>
-                  <div style={{ fontWeight: 'bold' }}>{texte?.titre ?? c.ability}</div>
-                  <div style={{ fontSize: 13 }}>{texte?.effet}</div>
-                  {avertissement && (
-                    <div style={{ fontSize: 13, color: '#b25000' }}>{avertissement}</div>
-                  )}
-                  {ecrire && infiltre && !bloquee ? (
-                    <FormulaireInfiltre
-                      message={infiltre}
-                      adversaires={adversaires}
-                      cout={c.cost}
-                      enCours={enCours}
-                      onChange={setInfiltre}
-                      onEnvoyer={() => envoyerInfiltre(infiltre)}
-                      onAnnuler={() => setInfiltre(null)}
-                    />
-                  ) : (
-                    <button
-                      type="button"
-                      style={styles.bouton}
-                      disabled={bloquee || enCours}
-                      onClick={() => {
-                        if (choisirPoint) commencerChoix()
-                        else if (ecrire) {
-                          setEnvoye(null)
-                          setInfiltre({ destinataire: '', affiche: '', texte: '' })
-                        } else utiliser(c.ability)
-                      }}
-                    >
-                      {c.recharge_rounds > 0
-                        ? `⏳ Recharge : ${c.recharge_rounds} tour${c.recharge_rounds > 1 ? 's' : ''}`
-                        : manque > 0
-                          ? `${c.cost} pts (il t'en manque ${manque})`
-                          : sansGps
-                            ? 'En attente de ta position…'
-                            : tropPeu
-                              ? "Impossible : l'équipe adverse a moins de 2 joueurs"
-                              : choisirPoint
-                                ? `Choisir un point (${c.cost} pts)`
-                                : ecrire
-                                  ? `Écrire le message (${c.cost} pts)`
-                                  : `Activer pour ${c.cost} pts`}
-                    </button>
-                  )}
-                </div>
-              )
-            })}
-
-            {envoye && <div style={{ color: '#1b5e20' }}>{envoye}</div>}
-            {erreur && <div style={{ color: 'crimson' }}>{erreur}</div>}
-            <button type="button" onClick={() => setOuvert(false)}>
-              Fermer
-            </button>
+      {capacites.map((c) => {
+        const texte = TEXTES[c.ability]
+        const manque = c.cost - mesPoints
+        // Le serveur revérifie tout : griser le bouton n'est qu'une aide
+        const choisirPoint = c.ability === 'fake_position'
+        const sansGps = choisirPoint && (!carte || !maPosition)
+        const ecrire = c.ability === 'infiltrated_message'
+        const tropPeu = ecrire && adversaires.length < 2
+        const bloquee = c.recharge_rounds > 0 || manque > 0 || sansGps || tropPeu
+        const avertissement = bloquee ? null : avertir(c.ability, actives)
+        return (
+          <div key={c.ability} style={styles.carte}>
+            <div style={{ fontWeight: 'bold' }}>{texte?.titre ?? c.ability}</div>
+            <div style={{ fontSize: 13 }}>{texte?.effet}</div>
+            {avertissement && (
+              <div style={{ fontSize: 13, color: '#b25000' }}>{avertissement}</div>
+            )}
+            {ecrire && infiltre && !bloquee ? (
+              <FormulaireInfiltre
+                message={infiltre}
+                adversaires={adversaires}
+                cout={c.cost}
+                enCours={enCours}
+                onChange={setInfiltre}
+                onEnvoyer={() => envoyerInfiltre(infiltre)}
+                onAnnuler={() => setInfiltre(null)}
+              />
+            ) : (
+              <button
+                type="button"
+                style={styles.bouton}
+                disabled={bloquee || enCours}
+                onClick={() => {
+                  if (choisirPoint) commencerChoix()
+                  else if (ecrire) {
+                    setEnvoye(null)
+                    setInfiltre({ destinataire: '', affiche: '', texte: '' })
+                  } else utiliser(c.ability)
+                }}
+              >
+                {c.recharge_rounds > 0
+                  ? `⏳ Recharge : ${c.recharge_rounds} tour${c.recharge_rounds > 1 ? 's' : ''}`
+                  : manque > 0
+                    ? `${c.cost} pts (il t'en manque ${manque})`
+                    : sansGps
+                      ? 'En attente de ta position…'
+                      : tropPeu
+                        ? "Impossible : l'équipe adverse a moins de 2 joueurs"
+                        : choisirPoint
+                          ? `Choisir un point (${c.cost} pts)`
+                          : ecrire
+                            ? `Écrire le message (${c.cost} pts)`
+                            : `Activer pour ${c.cost} pts`}
+              </button>
+            )}
           </div>
-        </div>
-      )}
-    </div>
+        )
+      })}
+
+      {/* Choix du point : se passe sur la carte. createPortal l'affiche hors
+          du menu, qui est caché à ce moment-là. */}
+      {choixPour === monEquipe &&
+        carte &&
+        maPosition &&
+        fausse &&
+        createPortal(
+          <ChoixPoint
+            carte={carte}
+            centre={maPosition}
+            rayonM={RAYON_FAUSSE_POSITION_M}
+            cout={fausse.cost}
+            avertissement={avertir('fake_position', actives)}
+            erreur={erreur}
+            enCours={enCours}
+            onDessin={onDessin}
+            onValider={(point) => utiliser('fake_position', point)}
+            onAnnuler={() => setChoixPour(null)}
+          />,
+          document.body,
+        )}
+    </>
   )
 }
 
@@ -401,30 +391,6 @@ function FormulaireInfiltre({
 }
 
 const styles: Record<string, CSSProperties> = {
-  voile: {
-    position: 'fixed',
-    inset: 0,
-    background: 'rgba(0, 0, 0, 0.5)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 20,
-    padding: 16,
-  },
-  boite: {
-    background: 'white',
-    color: '#111',
-    borderRadius: 12,
-    padding: 16,
-    width: '100%',
-    maxWidth: 360,
-    maxHeight: '90%', // sur un petit écran, la liste défile
-    overflowY: 'auto',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 10,
-    fontFamily: 'var(--sans)',
-  },
   carte: {
     border: '1px solid #ccc',
     borderRadius: 8,

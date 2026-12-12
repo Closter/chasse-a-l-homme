@@ -199,6 +199,11 @@
   - [x] Bouton « Supprimer mon compte » + confirmation dans `Compte.tsx`. Testé.
   - [x] Compte supprimé ailleurs : `connexionAnonyme()` (`supabase.ts`) vérifie avec `getUser()` que le compte existe encore, sinon crée un nouveau joueur anonyme. Réseau coupé ou serveur en panne : la session est gardée. Testé (8 cas simulés + navigateur).
 
+- [x] 24. Carte et menu séparés (`Carte.tsx`). Reste à essayer dans une vraie partie à plusieurs.
+  - Carte : barre du haut (mes points, fin du tour, fin de partie), icône ✉ seulement s'il y a un message non lu, ⌖, « ☰ Menu » (⚠ si erreur), compteur avant la prochaine lecture des points bleus (10 s ; joueurs dans le lobby, coéquipiers en partie). Menu plein écran : onglets Partie / Capacités / Messages, et « 🎯 J'ai attrapé… » au-dessus pour le chasseur.
+  - Page par défaut : menu dans le lobby, carte en partie. La carte n'est jamais détruite : le menu est posé par-dessus.
+  - Piège : le menu caché est en `display: none` (la messagerie doit continuer à lire). Ce qui doit se voir aussi sur la carte (alerte de capture, choix d'un point, dessin du périmètre, fin de partie) passe par `createPortal(…, document.body)`.
+
 ## Feuille de route
 1. Carte MapLibre avec ma position
 2. Projet Supabase + tables : `games`, `players` (équipe, statut), `positions`, `zones` (polygones PostGIS), `captures`

@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { supabase, type Partie } from './supabase'
 import type { Database } from './database.types'
 
@@ -50,10 +51,10 @@ export function FinDePartie({ partie, statut, gagnant, onQuitter }: Props) {
 
   const titre = gagnant ? `🏆 Victoire des ${NOM_EQUIPES[gagnant]}` : 'Partie terminée'
 
-  // Fenêtre fermée : un rappel dans le panneau, pour la rouvrir
+  // Fenêtre fermée : un rappel en haut de l'écran, pour la rouvrir
   if (!ouvert) {
     return (
-      <div style={{ fontWeight: 'bold', marginTop: 4 }}>
+      <div style={styles.rappel}>
         {titre}{' '}
         <button type="button" onClick={() => setOuvert(true)}>
           Résultats
@@ -65,7 +66,8 @@ export function FinDePartie({ partie, statut, gagnant, onQuitter }: Props) {
   const moi = resultats?.find((r) => r.id === partie.player_id)
   const jaiGagne = moi && gagnant && moi.team === gagnant
 
-  return (
+  // createPortal : par-dessus tout le reste, carte comme menu
+  return createPortal(
     <div style={styles.voile}>
       <div style={styles.boite}>
         <strong style={{ fontSize: 20 }}>{titre}</strong>
@@ -111,11 +113,22 @@ export function FinDePartie({ partie, statut, gagnant, onQuitter }: Props) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
 const styles: Record<string, CSSProperties> = {
+  rappel: {
+    margin: 8,
+    padding: 8,
+    borderRadius: 8,
+    background: 'white',
+    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.3)',
+    textAlign: 'center',
+    fontWeight: 'bold',
+    pointerEvents: 'auto',
+  },
   voile: {
     position: 'fixed',
     inset: 0,
@@ -129,6 +142,7 @@ const styles: Record<string, CSSProperties> = {
   boite: {
     background: 'white',
     color: '#111',
+    colorScheme: 'light', // boutons clairs même si le téléphone est en mode sombre
     borderRadius: 12,
     padding: 16,
     width: '100%',

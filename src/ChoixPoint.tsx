@@ -162,6 +162,7 @@ const styles: Record<string, CSSProperties> = {
     borderRadius: 12,
     background: 'white',
     color: '#111',
+    colorScheme: 'light', // boutons clairs même si le téléphone est en mode sombre
     boxShadow: '0 2px 8px rgba(0, 0, 0, 0.4)',
     display: 'flex',
     flexDirection: 'column',

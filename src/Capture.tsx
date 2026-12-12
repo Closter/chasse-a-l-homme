@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { supabase, type Partie } from './supabase'
 import type { Database, Tables } from './database.types'
 import { usePageVisible } from './visibilite'
@@ -118,15 +119,15 @@ export function Capture({ partie, joueurs, monEquipe, statut }: Props) {
     <>
       {/* ---------- Chasseur : bouton + résultat ---------- */}
       {statut === 'running' && monEquipe === 'hunter' && (
-        <div style={{ marginTop: 4 }}>
-          <button type="button" onClick={() => setChoixOuvert(true)} style={{ fontWeight: 'bold' }}>
+        <div style={{ padding: '8px 8px 0' }}>
+          <button type="button" onClick={() => setChoixOuvert(true)} style={styles.attrape}>
             🎯 J'ai attrapé…
           </button>
-          {texteResultat && <div style={{ fontSize: 12, marginTop: 2 }}>{texteResultat}</div>}
+          {texteResultat && <div style={{ fontSize: 14, marginTop: 4 }}>{texteResultat}</div>}
         </div>
       )}
       {erreur && !choixOuvert && !demandeContreMoi && (
-        <div style={{ color: 'crimson', fontSize: 12 }}>{erreur}</div>
+        <div style={{ color: 'crimson', fontSize: 14, padding: '4px 8px' }}>{erreur}</div>
       )}
 
       {/* ---------- Chasseur : choix du survivant attrapé ---------- */}
@@ -154,8 +155,10 @@ export function Capture({ partie, joueurs, monEquipe, statut }: Props) {
         </div>
       )}
 
-      {/* ---------- Survivant : alerte « X dit t'avoir attrapé » ---------- */}
-      {demandeContreMoi && (
+      {/* ---------- Survivant : alerte « X dit t'avoir attrapé » ----------
+          createPortal l'affiche directement dans la page, hors du menu : elle
+          apparaît donc aussi quand le joueur regarde la carte (menu caché). */}
+      {demandeContreMoi && createPortal(
         <div style={styles.voile}>
           <div style={styles.boite}>
             <div style={{ fontSize: 20, fontWeight: 'bold' }}>
@@ -182,7 +185,8 @@ export function Capture({ partie, joueurs, monEquipe, statut }: Props) {
             </button>
             {erreur && <div style={{ color: 'crimson' }}>{erreur}</div>}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   )
@@ -203,6 +207,7 @@ const styles: Record<string, CSSProperties> = {
   boite: {
     background: 'white',
     color: '#111',
+    colorScheme: 'light', // boutons clairs même si le téléphone est en mode sombre
     borderRadius: 12,
     padding: 16,
     width: '100%',
@@ -213,5 +218,6 @@ const styles: Record<string, CSSProperties> = {
     fontFamily: 'var(--sans)',
     textAlign: 'center',
   },
+  attrape: { width: '100%', fontSize: 18, fontWeight: 'bold', padding: 10, borderRadius: 8 },
   grandBouton: { fontSize: 18, padding: 12, borderRadius: 8 },
 }
