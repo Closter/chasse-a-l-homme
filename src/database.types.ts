@@ -604,6 +604,7 @@ export type Database = {
         Returns: undefined
       }
       create_game: { Args: { p_name: string }; Returns: Json }
+      delete_my_account: { Args: never; Returns: undefined }
       final_results: {
         Args: { p_game_id: string }
         Returns: {

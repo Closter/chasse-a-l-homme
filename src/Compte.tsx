@@ -3,7 +3,7 @@ import { connexionAnonyme, oublierConnexion, supabase } from './supabase'
 import type { Tables } from './database.types'
 
 type Stats = Tables<'player_stats'>
-type Mode = 'creer' | 'connecter' | null
+type Mode = 'creer' | 'connecter' | 'supprimer' | null
 
 // Les messages de Supabase sont en anglais : on traduit les plus courants
 function traduire(message: string): string {
@@ -114,6 +114,23 @@ export function Compte() {
     apres('Déconnecté : tu joues maintenant en anonyme.')
   }
 
+  // Supprimer mon compte : le serveur refuse si je suis dans une partie en
+  // cours, ou si des joueurs attendent dans une partie que j'ai créée
+  async function supprimer() {
+    setEnCours(true)
+    setErreur(null)
+    const { error } = await supabase.rpc('delete_my_account')
+    if (error) {
+      setEnCours(false)
+      setErreur(error.message) // message en français du serveur
+      return
+    }
+    // Le compte n'existe plus : on oublie aussi la session de ce téléphone
+    await supabase.auth.signOut({ scope: 'local' })
+    setEnCours(false)
+    apres('✓ Compte supprimé : tu joues maintenant en anonyme.')
+  }
+
   if (!charge) return null
 
   const emailValide = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(saisieEmail.trim())
@@ -161,9 +178,14 @@ export function Compte() {
       {mode === null && (
         <div style={styles.boutons}>
           {email ? (
-            <button type="button" disabled={enCours} onClick={deconnecter}>
-              Se déconnecter
-            </button>
+            <>
+              <button type="button" disabled={enCours} onClick={deconnecter}>
+                Se déconnecter
+              </button>
+              <button type="button" disabled={enCours} onClick={() => ouvrir('supprimer')}>
+                Supprimer mon compte
+              </button>
+            </>
           ) : (
             <>
               <button type="button" onClick={() => ouvrir('creer')}>
@@ -182,8 +204,32 @@ export function Compte() {
         </div>
       )}
 
+      {/* Suppression : on demande confirmation avant d'effacer */}
+      {mode === 'supprimer' && (
+        <div style={styles.formulaire}>
+          <strong>Supprimer ton compte ?</strong>
+          <div style={styles.avertissement}>
+            ⚠ Ton e-mail, ton mot de passe, tes statistiques et tes parties récentes seront
+            effacés. C’est définitif.
+          </div>
+          <div style={styles.boutons}>
+            <button
+              type="button"
+              style={{ color: 'crimson' }}
+              disabled={enCours}
+              onClick={supprimer}
+            >
+              Oui, supprimer
+            </button>
+            <button type="button" disabled={enCours} onClick={() => ouvrir(null)}>
+              Annuler
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Formulaire : créer un compte ou se connecter */}
-      {mode !== null && (
+      {(mode === 'creer' || mode === 'connecter') && (
         <form
           style={styles.formulaire}
           onSubmit={(e) => {
