@@ -323,6 +323,39 @@ export type Database = {
           },
         ]
       }
+      player_stats: {
+        Row: {
+          captures: number
+          games_played: number
+          points: number
+          times_captured: number
+          updated_at: string
+          user_id: string
+          wins: number
+          zones: number
+        }
+        Insert: {
+          captures?: number
+          games_played?: number
+          points?: number
+          times_captured?: number
+          updated_at?: string
+          user_id: string
+          wins?: number
+          zones?: number
+        }
+        Update: {
+          captures?: number
+          games_played?: number
+          points?: number
+          times_captured?: number
+          updated_at?: string
+          user_id?: string
+          wins?: number
+          zones?: number
+        }
+        Relationships: []
+      }
       players: {
         Row: {
           captured_at: string | null

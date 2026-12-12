@@ -34,6 +34,12 @@ export function connexionAnonyme(): Promise<string> {
   return connexionEnCours
 }
 
+// À appeler quand on change de compte (connexion, déconnexion) : le
+// prochain connexionAnonyme() relira la session au lieu de l'ancienne
+export function oublierConnexion() {
+  connexionEnCours = null
+}
+
 async function seConnecter(): Promise<string> {
   const { data: session } = await supabase.auth.getSession()
   if (session.session) {

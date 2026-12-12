@@ -189,7 +189,13 @@
   - [x] Migration 21 (`20261204202012_menage_parties.sql`) : `private.menage_parties()` supprime les parties créées il y a plus de 24 h (sauf une partie en cours avant son heure de fin), tout le reste part en cascade ; tâche pg_cron « menage-parties » toutes les heures (minute 17). Testée (8 cas).
   - Pour l'étape 11 : enregistrer les statistiques dans une table à part AVANT ce ménage. Les comptes anonymes (auth.users) ne sont pas supprimés.
 
-- [ ] 22. Site installable comme une application (PWA) : `public/manifest.webmanifest` (nom, plein écran, portrait, couleurs), icônes `public/icon-192.png` et `icon-512.png` (cible rouge, dessin dans la zone sûre pour la découpe d'Android), liens dans `index.html` (Vite ajoute `/chasse-a-l-homme/` à la compilation). À tester sur le site en ligne (Chrome > ⋮ > « Installer l'application »).
+- [x] 22. Site installable comme une application (PWA) : `public/manifest.webmanifest` (nom, plein écran, portrait, couleurs), icônes `public/icon-192.png` et `icon-512.png` (cible rouge, dessin dans la zone sûre pour la découpe d'Android), liens dans `index.html` (Vite ajoute `/chasse-a-l-homme/` à la compilation). Testé sur le téléphone (Chrome > ⋮ > « Installer l'application »).
+
+- [ ] 23. Feuille de route n° 11 : comptes facultatifs + statistiques.
+  - [x] Réglages Supabase (Authentication > Sign In / Providers) : Email activé, « Confirm email » et « Secure email change » désactivés (le service d'e-mails gratuit n'écrit qu'aux membres du projet), connexion anonyme activée.
+  - [x] Migration 22 (`20261207174352_statistiques.sql`) : table `player_stats` (une ligne par `user_id`, lecture de sa propre ligne seulement), déclencheur `enregistrement_stats` à la fin de la partie (avant `nettoyage_fin_de_partie`, ordre alphabétique), parties de test ignorées. Migration 23 (`20261207174730_stats_victoire.sql`) : victoire = équipe gagnante ET jamais attrapé (un survivant attrapé garde ses stats des deux rôles). Testées.
+  - [x] Écran `src/Compte.tsx` sur l'accueil : statistiques, « Créer un compte » (`updateUser` e-mail puis mot de passe : même `user_id`), « Se connecter » (`signInWithPassword`, les stats du joueur anonyme sont perdues), « Se déconnecter ». `oublierConnexion()` dans `supabase.ts`. Testé.
+  - [ ] Supprimer mon compte (RGPD).
 
 ## Feuille de route
 1. Carte MapLibre avec ma position

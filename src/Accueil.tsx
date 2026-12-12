@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { connexionAnonyme, supabase, type Partie } from './supabase'
+import { Compte } from './Compte'
 
 // Le pseudo est mémorisé dans le navigateur pour ne pas le retaper.
 // try/catch : le stockage peut être bloqué (navigation privée stricte…).
@@ -104,6 +105,9 @@ export function Accueil({ onEntrer }: Props) {
 
       {enCours && <p>Connexion…</p>}
       {erreur && <p style={{ color: 'crimson' }}>{erreur}</p>}
+
+      {/* Compte facultatif + statistiques */}
+      <Compte />
     </main>
   )
 }
